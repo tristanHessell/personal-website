@@ -360,13 +360,3 @@ main {
   border-radius: 999px;
   color: var(--text);
 }
-.month-grid {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
-  gap: 0 1.5rem;
-}
-.month-grid .art-figure {
-  margin: 0.75rem 0;
-}
