@@ -14,6 +14,9 @@ export function Home() {
           <Link to="/about" className="button">
             More about me
           </Link>
+          <Link to="/art" className="button button-secondary">
+            See today's art
+          </Link>
           <a className="button button-secondary" href="https://github.com/tristanhessell">
             GitHub profile
           </a>

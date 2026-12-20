@@ -7,6 +7,7 @@ const YEAR = new Date().getFullYear()
 const NAV = [
   { to: '/', label: 'Home' },
   { to: '/about', label: 'About' },
+  { to: '/art', label: 'Art' },
 ]
 
 export function Layout({ title, children }: { title: string; children: ReactNode }) {
