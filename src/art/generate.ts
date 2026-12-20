@@ -29,10 +29,11 @@ const SCHEMES: { name: string; offsets: number[] }[] = [
 ]
 
 /** Builds a palette from continuous random values, so palettes never repeat exactly. */
-export function makePalette(r: Rand): Palette {
+export function makePalette(r: Rand, theme: 'light' | 'dark'): Palette {
   const hue = r() * 360
   const scheme = pick(r, SCHEMES)
-  const dark = r() < 0.65
+  r() // formerly picked light/dark; still drawn so each day's sequence is unchanged
+  const dark = theme === 'dark'
   const sat = 45 + r() * 50
   const colors = scheme.offsets.map((o, i) => {
     const l = dark ? 50 + r() * 35 : 25 + r() * 35
@@ -205,10 +206,10 @@ export function hash(n: number): number {
  * chosen randomly rather than in rotation, so there is no repeating cycle:
  * each date yields a piece that has never appeared before.
  */
-export function render(canvas: HTMLCanvasElement, date: Date): Piece {
+export function render(canvas: HTMLCanvasElement, date: Date, theme: 'light' | 'dark'): Piece {
   const day = dayNumber(date)
   const rand = mulberry32(hash(day))
-  const palette = makePalette(rand)
+  const palette = makePalette(rand, theme)
 
   const first = pick(rand, STYLES)
   const layers = [first]

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { render } from '../art/generate'
 import { DailyAnimation } from '../components/DailyAnimation'
+import { useResolvedTheme } from '../theme'
 
 const fmt = new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' })
 
@@ -15,20 +16,21 @@ export function Art() {
   const [date, setDate] = useState(today)
   const [info, setInfo] = useState({ title: '', description: '', number: 0 })
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const theme = useResolvedTheme()
   const isToday = date.toDateString() === today.toDateString()
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const draw = () => {
-      const piece = render(canvas, date)
+      const piece = render(canvas, date, theme)
       setInfo(piece)
     }
     draw()
     const ro = new ResizeObserver(draw)
     ro.observe(canvas)
     return () => ro.disconnect()
-  }, [date])
+  }, [date, theme])
 
   return (
     <>
@@ -96,7 +98,7 @@ export function Art() {
 
         <section aria-labelledby="anim-title">
           <h3 id="anim-title">Animation of the day</h3>
-          <DailyAnimation date={date} />
+          <DailyAnimation date={date} theme={theme} />
         </section>
       </div>
     </>
