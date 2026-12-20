@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createAnimation } from '../art/animate'
+import type { Theme } from '../theme'
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -8,13 +9,13 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
  * If the visitor prefers reduced motion it starts paused, showing a
  * pre-drawn frame, and only plays when they choose to.
  */
-export function DailyAnimation({ date }: { date: Date }) {
+export function DailyAnimation({ date, theme }: { date: Date; theme: Theme }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [playing, setPlaying] = useState(() => !reducedMotion())
   const [info, setInfo] = useState({ title: '', description: '', number: 0 })
   const anim = useRef<{ step: (t: number) => void; t: number } | null>(null)
 
-  // (Re)build the scene when the date or canvas size changes.
+  // (Re)build the scene when the date, theme or canvas size changes.
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -22,7 +23,7 @@ export function DailyAnimation({ date }: { date: Date }) {
     const build = () => {
       if (canvas.clientWidth === width) return
       width = canvas.clientWidth
-      const a = createAnimation(canvas, date)
+      const a = createAnimation(canvas, date, theme)
       // Pre-roll so the first visible frame (and the paused view) has content.
       let t = 0
       for (; t < 4000; t += 16) a.step(t)
@@ -33,7 +34,7 @@ export function DailyAnimation({ date }: { date: Date }) {
     const ro = new ResizeObserver(build)
     ro.observe(canvas)
     return () => ro.disconnect()
-  }, [date])
+  }, [date, theme])
 
   // Run the frame loop only while playing.
   useEffect(() => {

@@ -47,3 +47,25 @@ export function useTheme() {
 
   return { theme, toggle }
 }
+
+function resolvedTheme(): Theme {
+  const t = document.documentElement.dataset.theme
+  return t === 'light' || t === 'dark' ? t : systemTheme()
+}
+
+/** The theme currently on screen, tracking both the toggle and the OS setting. */
+export function useResolvedTheme(): Theme {
+  const [theme, setTheme] = useState<Theme>(resolvedTheme)
+  useEffect(() => {
+    const update = () => setTheme(resolvedTheme())
+    const mq = window.matchMedia(query)
+    mq.addEventListener('change', update)
+    const mo = new MutationObserver(update)
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => {
+      mq.removeEventListener('change', update)
+      mo.disconnect()
+    }
+  }, [])
+  return theme
+}

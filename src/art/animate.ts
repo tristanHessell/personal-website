@@ -170,11 +170,11 @@ export type Animation = {
 }
 
 /** Prepares the animation for `date` on `canvas`. Call `step` once per frame. */
-export function createAnimation(canvas: HTMLCanvasElement, date: Date): Animation {
+export function createAnimation(canvas: HTMLCanvasElement, date: Date, theme: 'light' | 'dark'): Animation {
   const day = dayNumber(date)
   // A different salt from the still piece, so the two aren't correlated.
   const rand = mulberry32(hash(day ^ 0x5bd1e995))
-  const palette = makePalette(rand)
+  const palette = makePalette(rand, theme)
   const motion = pick(rand, MOTIONS)
 
   const size = canvas.clientWidth || 600
