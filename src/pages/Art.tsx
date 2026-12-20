@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { render } from '../art/generate'
+import { DailyAnimation } from '../components/DailyAnimation'
 
 const fmt = new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' })
 
@@ -39,29 +40,21 @@ export function Art() {
         </p>
       </section>
 
-      <section aria-labelledby="daily-title" className="daily">
-        <h2 id="daily-title">Piece of the day</h2>
+      <section aria-labelledby="day-title" className="day-bar">
+        <h2 id="day-title" aria-live="polite">
+          {fmt.format(date)}
+          {isToday && <span className="day-badge">Today</span>}
+        </h2>
         <p>
           Every date produces its own seed, which shapes the colours, the styles
-          layered together and every detail of the drawing. Each day brings a
-          piece that has never appeared before, and everyone sees the same one.
+          and every detail of both pieces below. Each day brings work that has
+          never appeared before, and everyone sees the same thing.
         </p>
-
-        <figure className="art-figure">
-          <canvas
-            ref={canvasRef}
-            className="art-canvas"
-            role="img"
-            aria-label={`${info.title}: ${info.description}`}
-          />
-          <figcaption aria-live="polite">
-            <strong>No. {info.number}: {info.title}</strong> — {fmt.format(date)}
-            <span className="art-desc">{info.description}</span>
-          </figcaption>
-        </figure>
-
         <div className="actions" role="group" aria-label="Browse other days">
-          <button type="button" className="button button-secondary" onClick={() => setDate(addDays(date, -1))}
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setDate(addDays(date, -1))}
             disabled={info.number <= 1}
           >
             Previous day
@@ -81,6 +74,31 @@ export function Art() {
           )}
         </div>
       </section>
+
+      <div className="art-grid">
+        <section aria-labelledby="still-title">
+          <h3 id="still-title">Still of the day</h3>
+          <figure className="art-figure">
+            <canvas
+              ref={canvasRef}
+              className="art-canvas"
+              role="img"
+              aria-label={`${info.title}: ${info.description}`}
+            />
+            <figcaption aria-live="polite">
+              <strong>
+                No. {info.number}: {info.title}
+              </strong>
+              <span className="art-desc">{info.description}</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section aria-labelledby="anim-title">
+          <h3 id="anim-title">Animation of the day</h3>
+          <DailyAnimation date={date} />
+        </section>
+      </div>
     </>
   )
 }

@@ -11,12 +11,12 @@ export type Piece = {
 }
 
 /** The first day of the series (1 January 2026). */
-const EPOCH_DAY = Math.floor(Date.UTC(2026, 0, 1) / 86400000)
+export const EPOCH_DAY = Math.floor(Date.UTC(2026, 0, 1) / 86400000)
 
-type Palette = { name: string; bg: string; colors: string[] }
+export type Palette = { name: string; bg: string; colors: string[] }
 type Style = { name: string; draw: (ctx: Ctx, size: number, rand: Rand, p: Palette) => string }
 type Ctx = CanvasRenderingContext2D
-type Rand = () => number
+export type Rand = () => number
 
 const HUE_NAMES = ['red', 'orange', 'gold', 'lime', 'green', 'teal', 'cyan', 'azure', 'blue', 'violet', 'magenta', 'rose']
 const SCHEMES: { name: string; offsets: number[] }[] = [
@@ -29,7 +29,7 @@ const SCHEMES: { name: string; offsets: number[] }[] = [
 ]
 
 /** Builds a palette from continuous random values, so palettes never repeat exactly. */
-function makePalette(r: Rand): Palette {
+export function makePalette(r: Rand): Palette {
   const hue = r() * 360
   const scheme = pick(r, SCHEMES)
   const dark = r() < 0.65
@@ -47,7 +47,7 @@ function makePalette(r: Rand): Palette {
 }
 
 /** Mulberry32: small, fast, deterministic PRNG. */
-function mulberry32(seed: number): Rand {
+export function mulberry32(seed: number): Rand {
   let a = seed >>> 0
   return () => {
     a = (a + 0x6d2b79f5) >>> 0
@@ -58,7 +58,7 @@ function mulberry32(seed: number): Rand {
   }
 }
 
-const pick = <T,>(r: Rand, xs: T[]) => xs[Math.floor(r() * xs.length)]
+export const pick = <T,>(r: Rand, xs: T[]) => xs[Math.floor(r() * xs.length)]
 
 const STYLES: Style[] = [
   {
@@ -190,7 +190,7 @@ export function dayNumber(d: Date): number {
 }
 
 /** SplitMix32-style hash so neighbouring days get unrelated seeds. */
-function hash(n: number): number {
+export function hash(n: number): number {
   let h = (n + 0x9e3779b9) | 0
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
