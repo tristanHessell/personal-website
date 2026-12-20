@@ -4,23 +4,47 @@
  */
 
 export type Piece = {
-  style: Style
-  palette: Palette
+  /** Sequential number: piece 1 was drawn on the site's first day. */
+  number: number
+  title: string
   description: string
 }
+
+/** The first day of the series (1 January 2026). */
+const EPOCH_DAY = Math.floor(Date.UTC(2026, 0, 1) / 86400000)
 
 type Palette = { name: string; bg: string; colors: string[] }
 type Style = { name: string; draw: (ctx: Ctx, size: number, rand: Rand, p: Palette) => string }
 type Ctx = CanvasRenderingContext2D
 type Rand = () => number
 
-const PALETTES: Palette[] = [
-  { name: 'ocean', bg: '#0b1d2a', colors: ['#1f6f8b', '#99d8e8', '#e0f4f8', '#3aa6b9', '#f2c14e'] },
-  { name: 'sunset', bg: '#2b1331', colors: ['#f25f5c', '#ffe066', '#ff9f68', '#c2549d', '#70c1b3'] },
-  { name: 'forest', bg: '#14231a', colors: ['#7fb069', '#e6aa68', '#d9e5d6', '#3f7d58', '#ca3c25'] },
-  { name: 'paper', bg: '#f4efe6', colors: ['#1d3557', '#e63946', '#457b9d', '#2a2a2a', '#f4a261'] },
-  { name: 'neon', bg: '#0d0d12', colors: ['#00f5d4', '#f15bb5', '#fee440', '#9b5de5', '#00bbf9'] },
+const HUE_NAMES = ['red', 'orange', 'gold', 'lime', 'green', 'teal', 'cyan', 'azure', 'blue', 'violet', 'magenta', 'rose']
+const SCHEMES: { name: string; offsets: number[] }[] = [
+  { name: 'analogous', offsets: [0, 25, -25, 50, -50] },
+  { name: 'complementary', offsets: [0, 180, 15, 195, -15] },
+  { name: 'triadic', offsets: [0, 120, 240, 20, 140] },
+  { name: 'split-complementary', offsets: [0, 150, 210, 10, 160] },
+  { name: 'tetradic', offsets: [0, 90, 180, 270, 45] },
+  { name: 'monochrome', offsets: [0, 0, 0, 0, 0] },
 ]
+
+/** Builds a palette from continuous random values, so palettes never repeat exactly. */
+function makePalette(r: Rand): Palette {
+  const hue = r() * 360
+  const scheme = pick(r, SCHEMES)
+  const dark = r() < 0.65
+  const sat = 45 + r() * 50
+  const colors = scheme.offsets.map((o, i) => {
+    const l = dark ? 50 + r() * 35 : 25 + r() * 35
+    const s = scheme.name === 'monochrome' ? sat * (0.4 + i * 0.15) : sat
+    return `hsl(${(hue + o + 360) % 360} ${s}% ${l}%)`
+  })
+  const bg = dark
+    ? `hsl(${(hue + 180) % 360} ${10 + r() * 25}% ${5 + r() * 8}%)`
+    : `hsl(${hue} ${15 + r() * 30}% ${90 + r() * 7}%)`
+  const hueName = HUE_NAMES[Math.round(hue / 30) % 12]
+  return { name: `${scheme.name} ${hueName} on ${dark ? 'dark' : 'light'}`, bg, colors }
+}
 
 /** Mulberry32: small, fast, deterministic PRNG. */
 function mulberry32(seed: number): Rand {
@@ -165,12 +189,30 @@ export function dayNumber(d: Date): number {
   return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000)
 }
 
-/** Draw the piece for `date` onto `canvas` and return a text description. */
+/** SplitMix32-style hash so neighbouring days get unrelated seeds. */
+function hash(n: number): number {
+  let h = (n + 0x9e3779b9) | 0
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return (h ^ (h >>> 16)) >>> 0
+}
+
+/**
+ * Draw the piece for `date` onto `canvas` and return a text description.
+ *
+ * Every day gets its own seed, and from it a continuously varying palette,
+ * one or two layered styles and each style's own parameters. The style is
+ * chosen randomly rather than in rotation, so there is no repeating cycle:
+ * each date yields a piece that has never appeared before.
+ */
 export function render(canvas: HTMLCanvasElement, date: Date): Piece {
   const day = dayNumber(date)
-  const rand = mulberry32(day * 2654435761)
-  const style = STYLES[day % STYLES.length]
-  const palette = PALETTES[Math.floor(rand() * PALETTES.length)]
+  const rand = mulberry32(hash(day))
+  const palette = makePalette(rand)
+
+  const first = pick(rand, STYLES)
+  const layers = [first]
+  if (rand() < 0.5) layers.push(pick(rand, STYLES.filter((st) => st !== first)))
 
   const size = canvas.clientWidth || 600
   const dpr = window.devicePixelRatio || 1
@@ -181,11 +223,29 @@ export function render(canvas: HTMLCanvasElement, date: Date): Piece {
   ctx.fillStyle = palette.bg
   ctx.fillRect(0, 0, size, size)
 
-  const what = style.draw(ctx, size, rand, palette)
+  const parts = layers.map((style, i) => {
+    ctx.save()
+    // Rotate each layer by a random angle about the centre for extra variety.
+    ctx.translate(size / 2, size / 2)
+    ctx.rotate(rand() * Math.PI * 2)
+    // Draw on a larger square so the rotated layer still covers the corners.
+    const big = size * Math.SQRT2
+    ctx.translate(-big / 2, -big / 2)
+    if (i > 0) ctx.globalAlpha = 0.5
+    const what = style.draw(ctx, big, rand, palette)
+    ctx.restore()
+    return what
+  })
   ctx.globalAlpha = 1
+
+  const article = /^[aeiou]/.test(palette.name) ? 'an' : 'a'
+  const description =
+    parts.length === 1
+      ? `${parts[0]}, using ${article} ${palette.name} colour palette.`
+      : `${parts[0]}, overlaid with ${parts[1].charAt(0).toLowerCase()}${parts[1].slice(1)}, using ${article} ${palette.name} colour palette.`
   return {
-    style,
-    palette,
-    description: `${what}, using the ${palette.name} colour palette.`,
+    number: day - EPOCH_DAY + 1,
+    title: layers.map((l) => l.name).join(' × '),
+    description,
   }
 }

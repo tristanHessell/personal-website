@@ -12,7 +12,7 @@ function addDays(d: Date, n: number) {
 export function Art() {
   const [today] = useState(() => new Date())
   const [date, setDate] = useState(today)
-  const [info, setInfo] = useState({ style: '', description: '' })
+  const [info, setInfo] = useState({ title: '', description: '', number: 0 })
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const isToday = date.toDateString() === today.toDateString()
 
@@ -21,7 +21,7 @@ export function Art() {
     if (!canvas) return
     const draw = () => {
       const piece = render(canvas, date)
-      setInfo({ style: piece.style.name, description: piece.description })
+      setInfo(piece)
     }
     draw()
     const ro = new ResizeObserver(draw)
@@ -42,8 +42,9 @@ export function Art() {
       <section aria-labelledby="daily-title" className="daily">
         <h2 id="daily-title">Piece of the day</h2>
         <p>
-          The date picks both the style and the random seed, so a new piece
-          appears every day and everyone sees the same one.
+          Every date produces its own seed, which shapes the colours, the styles
+          layered together and every detail of the drawing. Each day brings a
+          piece that has never appeared before, and everyone sees the same one.
         </p>
 
         <figure className="art-figure">
@@ -51,16 +52,18 @@ export function Art() {
             ref={canvasRef}
             className="art-canvas"
             role="img"
-            aria-label={`${info.style}: ${info.description}`}
+            aria-label={`${info.title}: ${info.description}`}
           />
           <figcaption aria-live="polite">
-            <strong>{info.style}</strong> — {fmt.format(date)}
+            <strong>No. {info.number}: {info.title}</strong> — {fmt.format(date)}
             <span className="art-desc">{info.description}</span>
           </figcaption>
         </figure>
 
         <div className="actions" role="group" aria-label="Browse other days">
-          <button type="button" className="button button-secondary" onClick={() => setDate(addDays(date, -1))}>
+          <button type="button" className="button button-secondary" onClick={() => setDate(addDays(date, -1))}
+            disabled={info.number <= 1}
+          >
             Previous day
           </button>
           <button
