@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { render } from '../art/generate'
-import { Link } from '../router'
 import { DailyAnimation } from '../components/DailyAnimation'
 import { useResolvedTheme } from '../theme'
 
@@ -100,9 +99,6 @@ export function Art() {
         <section aria-labelledby="anim-title">
           <h3 id="anim-title">Animation of the day</h3>
           <DailyAnimation date={date} theme={theme} />
-          <p>
-            <Link to="/art/month">See every animation from this month</Link>
-          </p>
         </section>
       </div>
     </>

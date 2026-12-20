@@ -1,7 +1,6 @@
 import { Layout } from './components/Layout'
 import { About } from './pages/About'
 import { Art } from './pages/Art'
-import { ArtMonth } from './pages/ArtMonth'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
 import { Router, useRouter } from './router'
@@ -10,7 +9,6 @@ const ROUTES: Record<string, { title: string; Page: () => React.JSX.Element }> =
   '/': { title: 'Home', Page: Home },
   '/about': { title: 'About', Page: About },
   '/art': { title: 'Generative art', Page: Art },
-  '/art/month': { title: 'A month of animations', Page: ArtMonth },
 }
 
 function Routes() {
