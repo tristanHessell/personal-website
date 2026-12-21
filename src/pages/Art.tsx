@@ -14,16 +14,17 @@ function addDays(d: Date, n: number) {
 
 const EPOCH = new Date(2026, 0, 1)
 
-/** "YYYY-MM" for an <input type="month">. */
-function monthValue(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+/** "YYYY-MM-DD" for an <input type="date">, in local time. */
+function dayValue(d: Date) {
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
 }
 
-/** The same day of the month in the chosen month, kept between the epoch and today. */
-function inMonth(d: Date, value: string, today: Date) {
-  const [y, m] = value.split('-').map(Number)
-  const last = new Date(y, m, 0).getDate()
-  const x = new Date(y, m - 1, Math.min(d.getDate(), last))
+/** The chosen day, kept between the epoch and today. */
+function parseDay(value: string, today: Date) {
+  const [y, m, d] = value.split('-').map(Number)
+  const x = new Date(y, m - 1, d)
   if (x > today) return today
   if (x < EPOCH) return EPOCH
   return x
@@ -93,15 +94,15 @@ export function Art() {
             </button>
           )}
         </div>
-        <label className="month-picker">
-          Jump to month
+        <label className="day-picker">
+          Jump to day
           <input
-            type="month"
-            min={monthValue(EPOCH)}
-            max={monthValue(today)}
-            value={monthValue(date)}
+            type="date"
+            min={dayValue(EPOCH)}
+            max={dayValue(today)}
+            value={dayValue(date)}
             onChange={(e) => {
-              if (e.target.value) setDate(inMonth(date, e.target.value, today))
+              if (e.target.value) setDate(parseDay(e.target.value, today))
             }}
           />
         </label>

@@ -294,7 +294,7 @@ main {
 }
 
 /* Generative art */
-.month-picker {
+.day-picker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -302,7 +302,7 @@ main {
   margin-top: 1rem;
   font-weight: 600;
 }
-.month-picker input {
+.day-picker input {
   font: inherit;
   font-weight: normal;
   min-height: 44px;
