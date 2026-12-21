@@ -12,6 +12,24 @@ function addDays(d: Date, n: number) {
   return x
 }
 
+const EPOCH = new Date(2026, 0, 1)
+
+/** "YYYY-MM-DD" for an <input type="date">, in local time. */
+function dayValue(d: Date) {
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
+
+/** The chosen day, kept between the epoch and today. */
+function parseDay(value: string, today: Date) {
+  const [y, m, d] = value.split('-').map(Number)
+  const x = new Date(y, m - 1, d)
+  if (x > today) return today
+  if (x < EPOCH) return EPOCH
+  return x
+}
+
 export function Art() {
   const [today] = useState(() => new Date())
   const [date, setDate] = useState(today)
@@ -76,6 +94,18 @@ export function Art() {
             </button>
           )}
         </div>
+        <label className="day-picker">
+          Jump to day
+          <input
+            type="date"
+            min={dayValue(EPOCH)}
+            max={dayValue(today)}
+            value={dayValue(date)}
+            onChange={(e) => {
+              if (e.target.value) setDate(parseDay(e.target.value, today))
+            }}
+          />
+        </label>
       </section>
 
       <div className="art-grid">
