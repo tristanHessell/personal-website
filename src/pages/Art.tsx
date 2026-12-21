@@ -12,6 +12,23 @@ function addDays(d: Date, n: number) {
   return x
 }
 
+const EPOCH = new Date(2026, 0, 1)
+
+/** "YYYY-MM" for an <input type="month">. */
+function monthValue(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+/** The same day of the month in the chosen month, kept between the epoch and today. */
+function inMonth(d: Date, value: string, today: Date) {
+  const [y, m] = value.split('-').map(Number)
+  const last = new Date(y, m, 0).getDate()
+  const x = new Date(y, m - 1, Math.min(d.getDate(), last))
+  if (x > today) return today
+  if (x < EPOCH) return EPOCH
+  return x
+}
+
 export function Art() {
   const [today] = useState(() => new Date())
   const [date, setDate] = useState(today)
@@ -76,6 +93,18 @@ export function Art() {
             </button>
           )}
         </div>
+        <label className="month-picker">
+          Jump to month
+          <input
+            type="month"
+            min={monthValue(EPOCH)}
+            max={monthValue(today)}
+            value={monthValue(date)}
+            onChange={(e) => {
+              if (e.target.value) setDate(inMonth(date, e.target.value, today))
+            }}
+          />
+        </label>
       </section>
 
       <div className="art-grid">

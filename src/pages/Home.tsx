@@ -23,23 +23,6 @@ export function Home() {
         </p>
       </section>
 
-      <section aria-labelledby="focus-title">
-        <h2 id="focus-title">What I focus on</h2>
-        <ul className="card-grid">
-          <li className="card">
-            <h3>Accessibility</h3>
-            <p>Interfaces that work with keyboards, screen readers and every way people browse.</p>
-          </li>
-          <li className="card">
-            <h3>Front-end engineering</h3>
-            <p>Maintainable TypeScript and React, with a focus on performance and good defaults.</p>
-          </li>
-          <li className="card">
-            <h3>Thoughtful design</h3>
-            <p>Clear, readable layouts that adapt to any screen size and colour preference.</p>
-          </li>
-        </ul>
-      </section>
     </>
   )
 }
