@@ -360,3 +360,13 @@ main {
   border-radius: 999px;
   color: var(--text);
 }
+
+.soundtrack .art-desc {
+  display: block;
+}
+
+.volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
