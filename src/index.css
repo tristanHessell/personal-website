@@ -366,3 +366,15 @@ main {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* Projects */
+.project-list {
+  list-style: none;
+  padding: 0;
+}
+.project-list li + li {
+  margin-top: 1.5rem;
+}
+.project-list h2 {
+  margin-bottom: 0.25rem;
+}
