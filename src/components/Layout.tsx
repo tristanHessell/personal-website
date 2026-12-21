@@ -8,6 +8,7 @@ const NAV = [
   { to: '/', label: 'Home' },
   { to: '/about', label: 'About' },
   { to: '/art', label: 'Art' },
+  { to: '/projects', label: 'Projects' },
 ]
 
 export function Layout({ title, children }: { title: string; children: ReactNode }) {
