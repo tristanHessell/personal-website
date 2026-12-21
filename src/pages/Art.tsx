@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { render } from '../art/generate'
 import { DailyAnimation } from '../components/DailyAnimation'
+import { DailySoundtrack } from '../components/DailySoundtrack'
 import { useResolvedTheme } from '../theme'
 
 const fmt = new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' })
@@ -49,7 +50,7 @@ export function Art() {
         </h2>
         <p>
           Every date produces its own seed, which shapes the colours, the styles
-          and every detail of both pieces below. Each day brings work that has
+          and every detail of the pieces below. Each day brings work that has
           never appeared before, and everyone sees the same thing.
         </p>
         <div className="actions" role="group" aria-label="Browse other days">
@@ -101,6 +102,11 @@ export function Art() {
           <DailyAnimation date={date} theme={theme} />
         </section>
       </div>
+
+      <section aria-labelledby="sound-title" className="prose">
+        <h3 id="sound-title">Soundtrack of the day</h3>
+        <DailySoundtrack date={date} />
+      </section>
     </>
   )
 }
