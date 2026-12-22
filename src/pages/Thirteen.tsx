@@ -13,6 +13,9 @@ async function decode(blob: Blob): Promise<AudioBuffer> {
   return audioContext().decodeAudioData(await blob.arrayBuffer())
 }
 
+const REFERENCE_URL = `${import.meta.env.BASE_URL}thirteen-reference.wav`
+const BUILT_IN_NAME = 'the built-in Anthony Hudson clip'
+
 const hz = (p: number | null) => (p ? `${Math.round(p)} Hz` : 'not detected')
 
 export function Thirteen() {
@@ -20,10 +23,30 @@ export function Thirteen() {
   const [message, setMessage] = useState('Press record, say "thirteen", then press stop.')
   const [target, setTarget] = useState<VoiceProfile>(DEFAULT_TARGET)
   const [referenceName, setReferenceName] = useState<string | null>(null)
+  const [referenceFailed, setReferenceFailed] = useState(false)
   const [original, setOriginal] = useState<AudioBuffer | null>(null)
   const [resultUrl, setResultUrl] = useState<string | null>(null)
   const [originalUrl, setOriginalUrl] = useState<string | null>(null)
   const recorder = useRef<MediaRecorder | null>(null)
+
+  // Load the built-in, noise-reduced clip of Anthony Hudson saying "13".
+  useEffect(() => {
+    let cancelled = false
+    fetch(REFERENCE_URL)
+      .then((res) => res.blob())
+      .then(decode)
+      .then((buffer) => {
+        if (cancelled) return
+        setTarget(analyse(toMono(buffer), buffer.sampleRate))
+        setReferenceName(BUILT_IN_NAME)
+      })
+      .catch(() => {
+        if (!cancelled) setReferenceFailed(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => () => {
     if (resultUrl) URL.revokeObjectURL(resultUrl)
@@ -143,19 +166,28 @@ export function Thirteen() {
 
       <h2>Reference voice</h2>
       <p>
-        For the closest match, load a short clip of Anthony Hudson saying "13".
-        Its pitch, timing and tone are measured and your recording is matched to
-        them. Without one, a generic deep male voice is the target.
+        Your recording is matched to a noise-reduced clip of Anthony Hudson
+        saying "13": its pitch, timing and tone are measured and copied onto
+        your take. You can swap in a different clip below.
       </p>
       <label className="day-picker">
-        Reference clip
+        Use a different clip
         <input type="file" accept="audio/*" onChange={(e) => loadReference(e.target.files?.[0])} />
       </label>
       <p className="art-desc">
         {referenceName
           ? `Using ${referenceName}: pitch ${hz(target.pitch)}, ${target.duration.toFixed(2)} s.`
-          : 'No reference loaded.'}
+          : referenceFailed
+            ? 'The reference clip could not be loaded, so a generic deep male voice is the target.'
+            : 'Loading the reference clip…'}
       </p>
+      {referenceName === BUILT_IN_NAME && (
+        <p>
+          <strong>Reference</strong>
+          <br />
+          <audio controls src={REFERENCE_URL} />
+        </p>
+      )}
 
       <h2>How it works</h2>
       <ol>
