@@ -4,7 +4,7 @@
  * is generated bar by bar as it plays, so it continues without end and never
  * loops exactly. Everything is synthesised live with the Web Audio API.
  */
-import { dayNumber, EPOCH_DAY, hash, mulberry32, pick, type Rand } from './generate'
+import { dayNumber, hash, mulberry32, pick, pieceNumber, type Rand } from './generate'
 
 const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
 
@@ -32,7 +32,7 @@ const MOVES: number[][] = [
 const midiHz = (m: number) => 440 * 2 ** ((m - 69) / 12)
 
 export type Soundtrack = {
-  number: number
+  number: number | null
   title: string
   description: string
   /** Starts or resumes playback. Must be called from a user gesture. */
@@ -234,7 +234,7 @@ export function createSoundtrack(date: Date): Soundtrack {
   }
 
   return {
-    number: day - EPOCH_DAY + 1,
+    number: pieceNumber(day),
     title: name.charAt(0).toUpperCase() + name.slice(1),
     description: `An endless ambient piece in ${name} at ${bpm} beats per minute, with ${article} ${s.pad} pad and ${s.lead} melody.`,
     async play() {

@@ -2,7 +2,7 @@
  * Daily generative animations. Like the still pieces, the date seeds the
  * palette, the motion style and all of its parameters.
  */
-import { dayNumber, EPOCH_DAY, hash, makePalette, mulberry32, pick, type Palette, type Rand } from './generate'
+import { dayNumber, hash, makePalette, mulberry32, pick, pieceNumber, type Palette, type Rand } from './generate'
 
 type Ctx = CanvasRenderingContext2D
 type Scene = { step: (t: number) => void; what: string }
@@ -162,7 +162,7 @@ const MOTIONS: Motion[] = [
 ]
 
 export type Animation = {
-  number: number
+  number: number | null
   title: string
   description: string
   /** Draws the frame for time `t` (milliseconds since the animation started). */
@@ -190,7 +190,7 @@ export function createAnimation(canvas: HTMLCanvasElement, date: Date, theme: 'l
   const scene = motion.init(ctx, size, rand, palette)
   const article = /^[aeiou]/.test(palette.name) ? 'an' : 'a'
   return {
-    number: day - EPOCH_DAY + 1,
+    number: pieceNumber(day),
     title: motion.name,
     description: `${scene.what}, using ${article} ${palette.name} colour palette.`,
     step: scene.step,

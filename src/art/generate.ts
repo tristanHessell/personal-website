@@ -4,14 +4,24 @@
  */
 
 export type Piece = {
-  /** Sequential number: piece 1 was drawn on the site's first day. */
-  number: number
+  /** Sequential number: piece 1 is the site's first day. Earlier dates have none. */
+  number: number | null
   title: string
   description: string
 }
 
 /** The first day of the series (1 January 2026). */
-export const EPOCH_DAY = Math.floor(Date.UTC(2026, 0, 1) / 86400000)
+const EPOCH_DAY = Math.floor(Date.UTC(2026, 0, 1) / 86400000)
+
+/** The piece's place in the series, or null for days before it began. */
+export function pieceNumber(day: number): number | null {
+  return day < EPOCH_DAY ? null : day - EPOCH_DAY + 1
+}
+
+/** Caption for a piece, e.g. "No. 12: Flow field", or just the title if unnumbered. */
+export function pieceLabel({ number, title }: { number: number | null; title: string }): string {
+  return number === null ? title : `No. ${number}: ${title}`
+}
 
 export type Palette = { name: string; bg: string; colors: string[] }
 type Style = { name: string; draw: (ctx: Ctx, size: number, rand: Rand, p: Palette) => string }
@@ -185,9 +195,10 @@ const STYLES: Style[] = [
   },
 ]
 
-/** Days since the Unix epoch for the given local calendar date. */
+/** Days since the Unix epoch for the given local calendar date (negative before 1970). */
 export function dayNumber(d: Date): number {
-  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000)
+  // Not Date.UTC, which reads the years 0 to 99 as 1900 to 1999.
+  return new Date(0).setUTCFullYear(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000
 }
 
 /** SplitMix32-style hash so neighbouring days get unrelated seeds. */
@@ -245,7 +256,7 @@ export function render(canvas: HTMLCanvasElement, date: Date, theme: 'light' | '
       ? `${parts[0]}, using ${article} ${palette.name} colour palette.`
       : `${parts[0]}, overlaid with ${parts[1].charAt(0).toLowerCase()}${parts[1].slice(1)}, using ${article} ${palette.name} colour palette.`
   return {
-    number: day - EPOCH_DAY + 1,
+    number: pieceNumber(day),
     title: layers.map((l) => l.name).join(' × '),
     description,
   }
