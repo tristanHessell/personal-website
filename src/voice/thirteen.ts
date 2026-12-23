@@ -186,6 +186,36 @@ function medianPitch(f0: Float32Array): number | null {
   return voiced.length < 5 ? null : voiced[voiced.length >> 1]
 }
 
+/**
+ * Noise can make the tracker read a few frames of a held note an octave out.
+ * Move any short voiced run back when that brings it in line with the voiced
+ * frames on both sides.
+ */
+function fixOctaveSlips(f0: Float32Array): Float32Array {
+  const longest = 20
+  const out = f0.slice()
+  for (let k = 0; k < out.length; ) {
+    if (!out[k]) {
+      k++
+      continue
+    }
+    let end = k
+    while (end < out.length && out[end]) end++
+    let before = k - 1
+    while (before >= 0 && !out[before]) before--
+    let after = end
+    while (after < out.length && !out[after]) after++
+    if (end - k <= longest && before >= 0 && after < out.length) {
+      const middle = out[(k + end) >> 1]
+      const near = (hz: number, other: number) => Math.abs(Math.log2(hz / other)) < 0.15
+      const factor = [2, 0.5].find((m) => near(middle * m, out[before]) && near(middle * m, out[after]))
+      if (factor) for (let i = k; i < end; i++) out[i] *= factor
+    }
+    k = end
+  }
+  return out
+}
+
 /* ---------- FFT and spectral envelopes ---------- */
 
 function fft(re: Float64Array, im: Float64Array, inverse = false) {
@@ -552,7 +582,8 @@ function resynthesise(
 
 export function analyse(samples: Float32Array, rate: number): VoiceProfile {
   const speech = trimSilence(samples, rate)
-  const track = trackVoice(speech, rate)
+  const { f0, envelopes } = trackVoice(speech, rate)
+  const track = { f0: fixOctaveSlips(f0), envelopes }
   return {
     pitch: medianPitch(track.f0),
     duration: speech.length / rate,
