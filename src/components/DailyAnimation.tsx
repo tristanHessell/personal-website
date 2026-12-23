@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createAnimation } from '../art/animate'
+import { pieceLabel, type Piece } from '../art/generate'
 import type { Theme } from '../theme'
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -12,7 +13,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 export function DailyAnimation({ date, theme }: { date: Date; theme: Theme }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [playing, setPlaying] = useState(() => !reducedMotion())
-  const [info, setInfo] = useState({ title: '', description: '', number: 0 })
+  const [info, setInfo] = useState<Piece>({ title: '', description: '', number: null })
   const anim = useRef<{ step: (t: number) => void; t: number } | null>(null)
 
   // (Re)build the scene when the date, theme or canvas size changes.
@@ -65,7 +66,7 @@ export function DailyAnimation({ date, theme }: { date: Date; theme: Theme }) {
         />
         <figcaption aria-live="polite">
           <strong>
-            No. {info.number}: {info.title}
+            {pieceLabel(info)}
           </strong>
           <span className="art-desc">{info.description}</span>
         </figcaption>

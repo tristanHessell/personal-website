@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { pieceLabel } from '../art/generate'
 import { createSoundtrack } from '../art/music'
 
 /**
@@ -26,7 +27,7 @@ export function DailySoundtrack({ date }: { date: Date }) {
     <div className="soundtrack">
       <p aria-live="polite">
         <strong>
-          No. {track.number}: {track.title}
+          {pieceLabel(track)}
         </strong>
         <span className="art-desc">{track.description}</span>
       </p>

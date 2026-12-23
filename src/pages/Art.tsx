@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { render } from '../art/generate'
+import { pieceLabel, render, type Piece } from '../art/generate'
 import { DailyAnimation } from '../components/DailyAnimation'
 import { DailySoundtrack } from '../components/DailySoundtrack'
 import { useResolvedTheme } from '../theme'
@@ -12,28 +12,31 @@ function addDays(d: Date, n: number) {
   return x
 }
 
-const EPOCH = new Date(2026, 0, 1)
+/** The range an <input type="date"> can hold with a four-digit year. */
+const MIN_DAY = '0001-01-01'
+const MAX_DAY = '9999-12-31'
 
 /** "YYYY-MM-DD" for an <input type="date">, in local time. */
 function dayValue(d: Date) {
+  const y = String(d.getFullYear()).padStart(4, '0')
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
+  return `${y}-${m}-${day}`
 }
 
-/** The chosen day, kept between the epoch and today. */
-function parseDay(value: string, today: Date) {
+/** Local midnight on a "YYYY-MM-DD" day. */
+function parseDay(value: string) {
   const [y, m, d] = value.split('-').map(Number)
-  const x = new Date(y, m - 1, d)
-  if (x > today) return today
-  if (x < EPOCH) return EPOCH
+  const x = new Date(2000, 0, 1)
+  // Not new Date(y, m, d), which reads the years 0 to 99 as 1900 to 1999.
+  x.setFullYear(y, m - 1, d)
   return x
 }
 
 export function Art() {
   const [today] = useState(() => new Date())
   const [date, setDate] = useState(today)
-  const [info, setInfo] = useState({ title: '', description: '', number: 0 })
+  const [info, setInfo] = useState<Piece>({ title: '', description: '', number: null })
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const theme = useResolvedTheme()
   const isToday = date.toDateString() === today.toDateString()
@@ -68,15 +71,16 @@ export function Art() {
         </h2>
         <p>
           Every date produces its own seed, which shapes the colours, the styles
-          and every detail of the pieces below. Each day brings work that has
-          never appeared before, and everyone sees the same thing.
+          and every detail of the pieces below. Pick any day, past or future: a
+          birthday, an anniversary, next Tuesday. Everyone sees the same thing
+          for the same date.
         </p>
         <div className="actions" role="group" aria-label="Browse other days">
           <button
             type="button"
             className="button button-secondary"
             onClick={() => setDate(addDays(date, -1))}
-            disabled={info.number <= 1}
+            disabled={dayValue(date) === MIN_DAY}
           >
             Previous day
           </button>
@@ -84,7 +88,7 @@ export function Art() {
             type="button"
             className="button button-secondary"
             onClick={() => setDate(addDays(date, 1))}
-            disabled={isToday}
+            disabled={dayValue(date) === MAX_DAY}
           >
             Next day
           </button>
@@ -98,11 +102,12 @@ export function Art() {
           Jump to day
           <input
             type="date"
-            min={dayValue(EPOCH)}
-            max={dayValue(today)}
+            min={MIN_DAY}
+            max={MAX_DAY}
             value={dayValue(date)}
             onChange={(e) => {
-              if (e.target.value) setDate(parseDay(e.target.value, today))
+              // Empty while the date is incomplete; invalid if typed out of range.
+              if (e.target.value && e.target.validity.valid) setDate(parseDay(e.target.value))
             }}
           />
         </label>
@@ -120,7 +125,7 @@ export function Art() {
             />
             <figcaption aria-live="polite">
               <strong>
-                No. {info.number}: {info.title}
+                {pieceLabel(info)}
               </strong>
               <span className="art-desc">{info.description}</span>
             </figcaption>
