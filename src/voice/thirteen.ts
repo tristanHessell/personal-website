@@ -2,17 +2,27 @@
  * "13": turn a microphone recording into something as close as we can get to
  * a reference recording of Anthony Hudson saying "13".
  *
- * Everything runs in the browser on raw samples:
+ * Everything runs in the browser on raw samples. Rather than matching
+ * averages, the take follows the reference moment by moment:
  *  1. trim the silence around the take,
- *  2. shift its pitch to the reference's median pitch (by resampling),
- *  3. time-stretch it to the reference's length (WSOLA, pitch-preserving),
- *  4. match its average spectrum to the reference's (STFT equalisation),
- *     which pulls the timbre and formants towards the reference voice,
- *  5. match loudness.
+ *  2. track pitch, voicing and spectral envelope of both recordings,
+ *  3. line the two up sound by sound (dynamic time warping), so the user's
+ *     "th", "ir", "t", "ee" and "n" land where the reference's do,
+ *  4. rebuild the take pitch-synchronously (PSOLA) on the reference's pitch
+ *     curve,
+ *  5. filter each frame so its spectral envelope and level match the
+ *     reference's at that instant.
  *
- * With no reference clip loaded, built-in targets for a typical adult male
- * voice saying "thirteen" are used and step 4 is skipped.
+ * With no reference clip loaded, the take is only moved to a typical adult
+ * male pitch and length.
  */
+
+type Track = {
+  /** Fundamental frequency per frame in Hz, 0 where unvoiced. */
+  f0: Float32Array
+  /** Smoothed power spectrum per frame. */
+  envelopes: Float32Array[]
+}
 
 export type VoiceProfile = {
   /** Median fundamental frequency in Hz, or null if no voicing was found. */
@@ -21,8 +31,8 @@ export type VoiceProfile = {
   duration: number
   /** RMS level of the spoken part. */
   rms: number
-  /** Average magnitude per log-spaced band, or null when unknown. */
-  bands: Float32Array | null
+  /** Frame-by-frame detail, or null when unknown. */
+  track: Track | null
 }
 
 /** Used when no reference clip has been loaded. */
@@ -30,13 +40,16 @@ export const DEFAULT_TARGET: VoiceProfile = {
   pitch: 115,
   duration: 0.75,
   rms: 0.12,
-  bands: null,
+  track: null,
 }
 
 const FFT_SIZE = 2048
-const BAND_COUNT = 40
-const MIN_HZ = 60
-const MAX_HZ = 11000
+const WINDOW = 1024
+const HOP = 256
+const BINS = FFT_SIZE / 2 + 1
+/** The reference is shouted at around 440 Hz, so the ceiling must be high. */
+const MIN_PITCH = 65
+const MAX_PITCH = 600
 
 /* ---------- helpers ---------- */
 
@@ -55,74 +68,36 @@ function rmsOf(x: Float32Array): number {
   return Math.sqrt(s / Math.max(1, x.length))
 }
 
-/** Cut leading and trailing silence, keeping a few ms of padding. */
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+/**
+ * Keep the loudest stretch of sound, allowing for the short silence inside
+ * "thirteen", and drop everything else (room noise, button clicks).
+ */
 export function trimSilence(x: Float32Array, rate: number): Float32Array {
   const frame = Math.round(rate * 0.01)
   const levels: number[] = []
   for (let i = 0; i + frame <= x.length; i += frame) levels.push(rmsOf(x.subarray(i, i + frame)))
   if (levels.length === 0) return x
-  const peak = Math.max(...levels)
-  const threshold = Math.max(peak * 0.08, 0.004)
-  let first = levels.findIndex((l) => l > threshold)
-  let last = levels.length - 1 - [...levels].reverse().findIndex((l) => l > threshold)
-  if (first < 0) return x
-  first = Math.max(0, first - 3)
-  last = Math.min(levels.length, last + 4)
+  const sorted = [...levels].sort((a, b) => a - b)
+  const peak = sorted[sorted.length - 1]
+  const floor = sorted[Math.floor(sorted.length * 0.1)]
+  // Quiet enough to keep a soft "th", but above steady background noise.
+  const threshold = clamp(floor * 2.5, peak * 0.03, peak * 0.15)
+  const maxGap = 20
+  let best = { first: 0, last: levels.length - 1, energy: -1 }
+  let current: typeof best | null = null
+  levels.forEach((level, i) => {
+    if (level <= threshold) return
+    if (!current || i - current.last > maxGap) current = { first: i, last: i, energy: 0 }
+    current.last = i
+    current.energy += level * level
+    if (current.energy > best.energy) best = current
+  })
+  const first = Math.max(0, best.first - 3)
+  const last = Math.min(levels.length, best.last + 4)
   return x.slice(first * frame, last * frame)
-}
-
-/** Median pitch from per-frame autocorrelation over voiced frames. */
-export function estimatePitch(x: Float32Array, rate: number): number | null {
-  const size = Math.round(rate * 0.04)
-  const hop = Math.round(rate * 0.01)
-  const minLag = Math.floor(rate / 400)
-  const maxLag = Math.ceil(rate / 60)
-  const overall = rmsOf(x)
-  const found: number[] = []
-  for (let start = 0; start + size + maxLag < x.length; start += hop) {
-    const frame = x.subarray(start, start + size + maxLag)
-    if (rmsOf(frame.subarray(0, size)) < overall * 0.5) continue
-    let energy = 0
-    for (let i = 0; i < size; i++) energy += frame[i] * frame[i]
-    const scores = new Float64Array(maxLag + 1)
-    let best = 0
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      let s = 0
-      let e2 = 0
-      for (let i = 0; i < size; i++) {
-        s += frame[i] * frame[i + lag]
-        e2 += frame[i + lag] * frame[i + lag]
-      }
-      scores[lag] = s / Math.sqrt(energy * e2 + 1e-12)
-      best = Math.max(best, scores[lag])
-    }
-    // Multiples of the period score almost as well, so take the shortest lag
-    // that is a local peak close to the best score (avoids octave errors).
-    let bestLag = -1
-    for (let lag = minLag + 1; lag < maxLag; lag++) {
-      const r = scores[lag]
-      if (r >= best * 0.9 && r >= scores[lag - 1] && r >= scores[lag + 1]) {
-        bestLag = lag
-        break
-      }
-    }
-    if (best > 0.6 && bestLag > 0) found.push(rate / bestLag)
-  }
-  if (found.length < 3) return null
-  found.sort((a, b) => a - b)
-  return found[Math.floor(found.length / 2)]
-}
-
-/** Linear-interpolation resample by `factor` (>1 = shorter and higher). */
-function resample(x: Float32Array, factor: number): Float32Array {
-  const out = new Float32Array(Math.floor(x.length / factor))
-  for (let i = 0; i < out.length; i++) {
-    const p = i * factor
-    const j = Math.floor(p)
-    const f = p - j
-    out[i] = x[j] * (1 - f) + (x[j + 1] ?? 0) * f
-  }
-  return out
 }
 
 function hann(n: number): Float32Array {
@@ -131,43 +106,88 @@ function hann(n: number): Float32Array {
   return w
 }
 
-/** WSOLA time-stretch to `targetLength` samples, keeping pitch. */
-function timeStretch(x: Float32Array, targetLength: number): Float32Array {
-  const n = 1024
-  const hopOut = n / 2
-  const tolerance = 256
-  const ratio = x.length / Math.max(1, targetLength)
-  const w = hann(n)
-  const padded = new Float32Array(x.length + 2 * n + 2 * tolerance)
-  padded.set(x, n + tolerance)
-  const out = new Float32Array(targetLength + 2 * n)
-  let prevStart = n + tolerance
-  for (let k = 0; k * hopOut < targetLength + n; k++) {
-    const nominal = Math.round(n + tolerance + k * hopOut * ratio)
-    let start = Math.min(nominal, padded.length - n - tolerance - 1)
-    if (k > 0) {
-      // Pick the offset that best continues the previous frame.
-      const natural = prevStart + hopOut
-      let best = -Infinity
-      for (let d = -tolerance; d <= tolerance; d += 2) {
-        const s = start + d
-        let c = 0
-        for (let i = 0; i < n; i += 4) c += padded[natural + i] * padded[s + i]
-        if (c > best) {
-          best = c
-          start = s
-        }
+
+/* ---------- pitch ---------- */
+
+type Candidate = { f0: number; cost: number }
+
+/** Pitch per HOP-spaced frame: autocorrelation peaks joined by a Viterbi search. */
+function trackPitch(x: Float32Array, rate: number, frames: number): Float32Array {
+  const size = Math.round(rate * 0.025)
+  const minLag = Math.floor(rate / MAX_PITCH)
+  const maxLag = Math.ceil(rate / MIN_PITCH)
+  const overall = rmsOf(x)
+  const at = (i: number) => x[i] ?? 0
+  const candidates: Candidate[][] = []
+  const scores = new Float64Array(maxLag + 2)
+  for (let k = 0; k < frames; k++) {
+    const list: Candidate[] = [{ f0: 0, cost: 0.4 }]
+    candidates.push(list)
+    const centre = k * HOP
+    const from = Math.max(0, centre - (size >> 1))
+    if (rmsOf(x.subarray(from, centre + (size >> 1))) < overall * 0.12) continue
+    for (let lag = minLag - 1; lag <= maxLag + 1; lag++) {
+      // Centre each comparison on the frame so long lags don't look ahead.
+      const a = centre - ((size + lag) >> 1)
+      let s = 0
+      let e1 = 0
+      let e2 = 0
+      for (let i = 0; i < size; i += 2) {
+        const p = at(a + i)
+        const q = at(a + i + lag)
+        s += p * q
+        e1 += p * p
+        e2 += q * q
       }
-      start = Math.min(Math.max(0, start), padded.length - n)
+      scores[lag] = s / Math.sqrt(e1 * e2 + 1e-12)
     }
-    const at = k * hopOut
-    for (let i = 0; i < n && at + i < out.length; i++) out[at + i] += padded[start + i] * w[i]
-    prevStart = start
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      const [l, c, r] = [scores[lag - 1], scores[lag], scores[lag + 1]]
+      if (c < 0.4 || c < l || c < r) continue
+      const shift = (0.5 * (l - r)) / (l - 2 * c + r - 1e-12)
+      // Multiples of the period score as well as the period itself, so
+      // longer lags pay a little extra.
+      list.push({ f0: rate / (lag + shift), cost: 1 - c + 0.06 * Math.log2(lag / minLag) })
+    }
   }
-  return out.slice(n / 2, n / 2 + targetLength)
+
+  const totals: number[][] = []
+  const back: number[][] = []
+  candidates.forEach((list, k) => {
+    totals.push([])
+    back.push([])
+    for (const c of list) {
+      let best = k ? Infinity : 0
+      let from = 0
+      if (k)
+        candidates[k - 1].forEach((p, j) => {
+          const jump =
+            p.f0 && c.f0 ? Math.min(1, 1.5 * Math.abs(Math.log2(p.f0 / c.f0))) : p.f0 || c.f0 ? 0.25 : 0
+          if (totals[k - 1][j] + jump < best) {
+            best = totals[k - 1][j] + jump
+            from = j
+          }
+        })
+      totals[k].push(best + c.cost)
+      back[k].push(from)
+    }
+  })
+  const f0 = new Float32Array(frames)
+  if (!frames) return f0
+  let state = totals[frames - 1].indexOf(Math.min(...totals[frames - 1]))
+  for (let k = frames - 1; k >= 0; k--) {
+    f0[k] = candidates[k][state].f0
+    state = back[k][state]
+  }
+  return f0
 }
 
-/* ---------- FFT and spectral matching ---------- */
+function medianPitch(f0: Float32Array): number | null {
+  const voiced = [...f0].filter((f) => f > 0).sort((a, b) => a - b)
+  return voiced.length < 5 ? null : voiced[voiced.length >> 1]
+}
+
+/* ---------- FFT and spectral envelopes ---------- */
 
 function fft(re: Float64Array, im: Float64Array, inverse = false) {
   const n = re.length
@@ -209,122 +229,316 @@ function fft(re: Float64Array, im: Float64Array, inverse = false) {
     }
 }
 
-function bandOfBin(bin: number, rate: number): number {
-  const hz = (bin * rate) / FFT_SIZE
-  if (hz < MIN_HZ) return 0
-  const pos = Math.log(hz / MIN_HZ) / Math.log(MAX_HZ / MIN_HZ)
-  return Math.min(BAND_COUNT - 1, Math.max(0, pos * (BAND_COUNT - 1)))
-}
-
-/** Average magnitude spectrum in log-spaced bands. */
-export function bandSpectrum(x: Float32Array, rate: number): Float32Array {
-  const w = hann(FFT_SIZE)
-  const sums = new Float64Array(BAND_COUNT)
-  const counts = new Float64Array(BAND_COUNT)
-  const re = new Float64Array(FFT_SIZE)
-  const im = new Float64Array(FFT_SIZE)
-  for (let start = 0; start + FFT_SIZE <= x.length || start === 0; start += FFT_SIZE / 4) {
-    for (let i = 0; i < FFT_SIZE; i++) {
-      re[i] = (x[start + i] ?? 0) * w[i]
-      im[i] = 0
-    }
-    fft(re, im)
-    for (let b = 1; b < FFT_SIZE / 2; b++) {
-      const band = Math.round(bandOfBin(b, rate))
-      sums[band] += Math.hypot(re[b], im[b])
-      counts[band]++
-    }
-    if (start + FFT_SIZE > x.length) break
+/** Average a power spectrum over `width` Hz, hiding individual harmonics. */
+function smoothSpectrum(re: Float64Array, im: Float64Array, rate: number, width: number): Float32Array {
+  const half = Math.max(1, Math.round((width * FFT_SIZE) / rate / 2))
+  const sums = new Float64Array(BINS + 1)
+  for (let b = 0; b < BINS; b++) sums[b + 1] = sums[b] + re[b] * re[b] + im[b] * im[b]
+  const out = new Float32Array(BINS)
+  for (let b = 0; b < BINS; b++) {
+    const lo = Math.max(0, b - half)
+    const hi = Math.min(BINS, b + half + 1)
+    out[b] = (sums[hi] - sums[lo]) / (hi - lo)
   }
-  const out = new Float32Array(BAND_COUNT)
-  for (let i = 0; i < BAND_COUNT; i++) out[i] = counts[i] ? sums[i] / counts[i] : 0
   return out
 }
 
-/** Equalise `x` so its average spectrum moves towards `target`. */
-function matchSpectrum(x: Float32Array, rate: number, target: Float32Array): Float32Array {
-  const source = bandSpectrum(x, rate)
-  const gains = new Float32Array(BAND_COUNT)
-  for (let i = 0; i < BAND_COUNT; i++) {
-    const g = source[i] > 1e-9 ? target[i] / source[i] : 1
-    gains[i] = Math.min(8, Math.max(0.125, g))
-  }
-  // Light smoothing so the EQ follows the envelope, not individual harmonics.
-  const smooth = gains.map((g, i) => (gains[i - 1] ?? g) * 0.25 + g * 0.5 + (gains[i + 1] ?? g) * 0.25)
-  const binGain = new Float64Array(FFT_SIZE / 2 + 1)
-  for (let b = 0; b <= FFT_SIZE / 2; b++) {
-    const pos = bandOfBin(b, rate)
-    const lo = Math.floor(pos)
-    const f = pos - lo
-    binGain[b] = smooth[lo] * (1 - f) + (smooth[lo + 1] ?? smooth[lo]) * f
-  }
+const envelopeWidth = (f0: number) => (f0 ? Math.max(150, f0) : 300)
 
-  // sqrt-Hann analysis and synthesis at 50% overlap reconstructs perfectly.
-  const w = hann(FFT_SIZE).map(Math.sqrt)
-  const hop = FFT_SIZE / 2
-  const padded = new Float32Array(x.length + 2 * FFT_SIZE)
-  padded.set(x, FFT_SIZE)
-  const out = new Float32Array(padded.length)
+/** sqrt-Hann: used for both analysis and synthesis it overlap-adds to 2. */
+const windowShape = hann(WINDOW).map(Math.sqrt)
+
+/** Load the windowed frame centred on sample `k * HOP` into re/im and transform it. */
+function loadFrame(x: Float32Array, k: number, re: Float64Array, im: Float64Array) {
+  re.fill(0)
+  im.fill(0)
+  const start = k * HOP - WINDOW / 2
+  for (let i = 0; i < WINDOW; i++) re[i] = (x[start + i] ?? 0) * windowShape[i]
+  fft(re, im)
+}
+
+function trackVoice(x: Float32Array, rate: number): Track {
+  const frames = Math.floor(x.length / HOP) + 1
+  const f0 = trackPitch(x, rate, frames)
   const re = new Float64Array(FFT_SIZE)
   const im = new Float64Array(FFT_SIZE)
-  for (let start = 0; start + FFT_SIZE <= padded.length; start += hop) {
-    for (let i = 0; i < FFT_SIZE; i++) {
-      re[i] = padded[start + i] * w[i]
-      im[i] = 0
-    }
-    fft(re, im)
-    for (let b = 0; b < FFT_SIZE; b++) {
-      const g = binGain[b <= FFT_SIZE / 2 ? b : FFT_SIZE - b]
+  const envelopes: Float32Array[] = []
+  for (let k = 0; k < frames; k++) {
+    loadFrame(x, k, re, im)
+    envelopes.push(smoothSpectrum(re, im, rate, envelopeWidth(f0[k])))
+  }
+  return { f0, envelopes }
+}
+
+/** Filter every frame of `x` so its envelope becomes the target's. */
+function matchEnvelopes(x: Float32Array, rate: number, target: Track): Float32Array {
+  const out = new Float32Array(x.length)
+  const re = new Float64Array(FFT_SIZE)
+  const im = new Float64Array(FFT_SIZE)
+  target.envelopes.forEach((wanted, k) => {
+    loadFrame(x, k, re, im)
+    const have = smoothSpectrum(re, im, rate, envelopeWidth(target.f0[k]))
+    for (let b = 0; b < BINS; b++) {
+      const g = Math.min(30, Math.sqrt(wanted[b] / (have[b] + 1e-12)))
       re[b] *= g
       im[b] *= g
+      if (b > 0 && b < BINS - 1) {
+        re[FFT_SIZE - b] *= g
+        im[FFT_SIZE - b] *= g
+      }
     }
     fft(re, im, true)
-    for (let i = 0; i < FFT_SIZE; i++) out[start + i] += re[i] * w[i]
+    const start = k * HOP - WINDOW / 2
+    for (let i = 0; i < WINDOW; i++) {
+      const at = start + i
+      if (at >= 0 && at < out.length) out[at] += (re[i] * windowShape[i]) / 2
+    }
+  })
+  return out
+}
+
+/* ---------- alignment ---------- */
+
+/** Per-frame features for alignment: spectral shape, level and voicing. */
+function features({ f0, envelopes }: Track, rate: number): number[][] {
+  const bands = 18
+  const order = 8
+  const mel = (hz: number) => 2595 * Math.log10(1 + hz / 700)
+  const edges = Array.from({ length: bands + 1 }, (_, i) => {
+    const m = mel(150) + ((mel(8000) - mel(150)) * i) / bands
+    return Math.round(((700 * (10 ** (m / 2595) - 1)) * FFT_SIZE) / rate)
+  })
+  const levels = envelopes.map((e) => e.reduce((a, b) => a + b, 0))
+  const peak = Math.max(...levels, 1e-12)
+  const cepstra = envelopes.map((e) => {
+    const logs = Array.from({ length: bands }, (_, i) => {
+      let s = 0
+      for (let b = edges[i]; b < edges[i + 1]; b++) s += e[b]
+      return Math.log(s / (edges[i + 1] - edges[i]) + peak * 1e-9)
+    })
+    return Array.from({ length: order }, (_, q) =>
+      logs.reduce((s, v, i) => s + v * Math.cos((Math.PI * (q + 1) * (i + 0.5)) / bands), 0),
+    )
+  })
+  // Normalise each coefficient so microphone and voice differences cancel.
+  for (let q = 0; q < order; q++) {
+    const mean = cepstra.reduce((s, c) => s + c[q], 0) / cepstra.length
+    const dev = Math.sqrt(cepstra.reduce((s, c) => s + (c[q] - mean) ** 2, 0) / cepstra.length)
+    for (const c of cepstra) c[q] = (c[q] - mean) / (dev + 1e-9) / Math.sqrt(order)
   }
-  return out.slice(FFT_SIZE, FFT_SIZE + x.length)
+  return cepstra.map((c, k) => [
+    ...c,
+    Math.max(-4, Math.log10(levels[k] / peak + 1e-12)) * 0.5,
+    f0[k] ? 1.5 : 0,
+  ])
+}
+
+/** For each target frame, the matching (fractional) source frame. */
+function align(source: Track, target: Track, rate: number): Float32Array {
+  const a = features(target, rate)
+  const b = features(source, rate)
+  const [n, m] = [a.length, b.length]
+  const cost = Array.from({ length: n }, () => new Float64Array(m).fill(Infinity))
+  const step = Array.from({ length: n }, () => new Uint8Array(m))
+  // Holding still in one recording costs extra, which discourages long freezes.
+  const hold = 0.15
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < m; j++) {
+      const d = Math.sqrt(a[i].reduce((s, v, q) => s + (v - b[j][q]) ** 2, 0))
+      const options = [
+        i && j ? cost[i - 1][j - 1] : i || j ? Infinity : 0,
+        i ? cost[i - 1][j] + hold : Infinity,
+        j ? cost[i][j - 1] + hold : Infinity,
+      ]
+      const best = options.indexOf(Math.min(...options))
+      cost[i][j] = options[best] + d
+      step[i][j] = best
+    }
+  const sums = new Float64Array(n)
+  const counts = new Float64Array(n)
+  for (let i = n - 1, j = m - 1; i >= 0 && j >= 0; ) {
+    sums[i] += j
+    counts[i]++
+    const s = step[i][j]
+    if (s !== 2) i--
+    if (s !== 1) j--
+  }
+  const path = sums.map((s, i) => s / counts[i])
+  // Smooth out the staircase; a moving average keeps the path monotonic.
+  return Float32Array.from(path, (_, i) => {
+    let s = 0
+    let c = 0
+    for (let q = Math.max(0, i - 2); q <= Math.min(n - 1, i + 2); q++, c++) s += path[q]
+    return s / c
+  })
+}
+
+/* ---------- pitch-synchronous resynthesis ---------- */
+
+type Mark = { at: number; period: number }
+
+/** Linear interpolation into `x` at a fractional index. */
+function sampleAt(x: Float32Array, p: number): number {
+  const j = Math.floor(p)
+  const f = p - j
+  return (x[j] ?? 0) * (1 - f) + (x[j + 1] ?? 0) * f
+}
+
+/** One mark per pitch period, at the same point of every cycle. */
+function pitchMarks(x: Float32Array, rate: number, f0: Float32Array): Mark[] {
+  const marks: Mark[] = []
+  for (let k = 0; k < f0.length; ) {
+    if (!f0[k]) {
+      k++
+      continue
+    }
+    let end = k
+    while (end < f0.length && f0[end]) end++
+    const stop = Math.min(x.length, end * HOP)
+    const periodAt = (at: number) => rate / f0[clamp(Math.round(at / HOP), k, end - 1)]
+
+    // Start on the strongest peak of the first cycle, then step by
+    // correlating each cycle with the last.
+    let at = k * HOP
+    for (let i = at; i < Math.min(stop, k * HOP + periodAt(at)); i++) if (Math.abs(x[i]) > Math.abs(x[at])) at = i
+    while (at < stop) {
+      const period = periodAt(at)
+      marks.push({ at, period })
+      const half = Math.round(period / 2)
+      const reach = Math.max(2, Math.round(period * 0.15))
+      const scores: number[] = []
+      for (let d = -reach; d <= reach; d++) {
+        let s = 0
+        let e = 1e-9
+        for (let i = -half; i <= half; i++) {
+          const q = sampleAt(x, at + period + d + i)
+          s += sampleAt(x, at + i) * q
+          e += q * q
+        }
+        scores.push(s / Math.sqrt(e))
+      }
+      const b = scores.indexOf(Math.max(...scores))
+      let shift = b - reach
+      if (b > 0 && b < scores.length - 1) {
+        const [l, c, r] = [scores[b - 1], scores[b], scores[b + 1]]
+        shift += (0.5 * (l - r)) / (l - 2 * c + r - 1e-12)
+      }
+      at += period + shift
+    }
+    k = end
+  }
+  return marks
+}
+
+/**
+ * Rebuild `x` frame by frame: at output frame k it uses the sound around
+ * source frame path[k], repeated at pitch f0[k] (0 = unvoiced).
+ */
+function resynthesise(
+  x: Float32Array,
+  rate: number,
+  sourceF0: Float32Array,
+  f0: Float32Array,
+  path: Float32Array,
+  length: number,
+): Float32Array {
+  const out = new Float32Array(length)
+  const marks = pitchMarks(x, rate, sourceF0)
+  const lastFrame = f0.length - 1
+  const level = rmsOf(x)
+
+  const addGrain = (mark: Mark, centre: number, weight: number) => {
+    const half = mark.period
+    for (let i = Math.max(0, Math.ceil(centre - half)); i < Math.min(length, centre + half); i++) {
+      const d = i - centre
+      out[i] += weight * (0.5 + 0.5 * Math.cos((Math.PI * d) / half)) * sampleAt(x, mark.at + d)
+    }
+  }
+
+  const noiseHalf = Math.round(rate * 0.006)
+  let m = 0
+  for (let at = 0; at < length; ) {
+    const k = Math.min(lastFrame, Math.round(at / HOP))
+    const position = sampleAt(path, Math.min(lastFrame, at / HOP)) * HOP
+    if (f0[k] && marks.length) {
+      // Blend the two source cycles either side, so repeats don't buzz.
+      while (m < marks.length - 1 && marks[m + 1].at <= position) m++
+      const [a, b] = [marks[m], marks[m + 1]]
+      const adjacent = b && b.at - a.at < a.period * 1.5
+      const mix = adjacent ? clamp((position - a.at) / (b.at - a.at), 0, 1) : 0
+      addGrain(a, at, 1 - mix)
+      if (mix) addGrain(b, at, mix)
+      at += rate / f0[k]
+    } else {
+      // Unvoiced: overlap short grains, jittered so repeats don't ring. Where
+      // the take is voiced instead, or a brief "t" burst would be repeated
+      // into a rattle, use plain noise for the filter to shape.
+      const voiced = sourceF0[clamp(Math.round(position / HOP), 0, sourceF0.length - 1)] > 0
+      const speed = path[Math.min(lastFrame, k + 2)] - path[Math.max(0, k - 2)]
+      const useNoise = voiced || speed < 2.5
+      const from = position + (Math.random() - 0.5) * noiseHalf
+      for (let d = -noiseHalf; d < noiseHalf; d++) {
+        const i = Math.round(at) + d
+        if (i < 0 || i >= length) continue
+        const s = useNoise ? (Math.random() - 0.5) * level : sampleAt(x, from + d)
+        out[i] += (0.5 + 0.5 * Math.cos((Math.PI * d) / noiseHalf)) * s
+      }
+      at += noiseHalf
+    }
+  }
+  return out
 }
 
 /* ---------- public API ---------- */
 
-export function analyse(samples: Float32Array, rate: number, withSpectrum = true): VoiceProfile {
+export function analyse(samples: Float32Array, rate: number): VoiceProfile {
   const speech = trimSilence(samples, rate)
+  const track = trackVoice(speech, rate)
   return {
-    pitch: estimatePitch(speech, rate),
+    pitch: medianPitch(track.f0),
     duration: speech.length / rate,
     rms: rmsOf(speech),
-    bands: withSpectrum ? bandSpectrum(speech, rate) : null,
+    track,
   }
 }
 
-export type ConvertResult = { samples: Float32Array; source: VoiceProfile; pitchRatio: number }
+export type ConvertResult = { samples: Float32Array; sourcePitch: number | null }
 
+/** `target` must have been analysed at the same sample rate as `samples`. */
 export function convert(samples: Float32Array, rate: number, target: VoiceProfile): ConvertResult {
-  let x = trimSilence(samples, rate)
-  const source = analyse(x, rate, false)
+  const speech = trimSilence(samples, rate)
+  const source = trackVoice(speech, rate)
+  const sourcePitch = medianPitch(source.f0)
+  const length = Math.round(target.duration * rate)
 
-  // 1. Pitch: resampling by the ratio shifts pitch (and changes length).
-  const pitchRatio =
-    source.pitch && target.pitch ? Math.min(2.5, Math.max(0.4, target.pitch / source.pitch)) : 1
-  if (Math.abs(pitchRatio - 1) > 0.01) x = resample(x, pitchRatio)
+  let x: Float32Array
+  if (target.track) {
+    const path = align(source, target.track, rate)
+    x = resynthesise(speech, rate, source.f0, target.track.f0, path, length)
+    // Start at a sensible level, then let a second pass mop up what the
+    // first leaves behind (neighbouring frames overlap).
+    const gain = target.rms / Math.max(1e-6, rmsOf(x))
+    x = x.map((v) => v * gain)
+    for (let pass = 0; pass < 2; pass++) x = matchEnvelopes(x, rate, target.track)
+  } else {
+    const frames = Math.floor(length / HOP) + 1
+    const path = Float32Array.from({ length: frames }, (_, k) => (k / frames) * (source.f0.length - 1))
+    const ratio = sourcePitch && target.pitch ? target.pitch / sourcePitch : 1
+    const f0 = Float32Array.from(path, (p) => source.f0[Math.round(p)] * ratio)
+    x = resynthesise(speech, rate, source.f0, f0, path, length)
+  }
 
-  // 2. Length: stretch back to the target duration without touching pitch.
-  x = timeStretch(x, Math.round(target.duration * rate))
-
-  // 3. Timbre: match the reference's average spectrum.
-  if (target.bands) x = matchSpectrum(x, rate, target.bands)
-
-  // 4. Loudness, with a short fade at each end and a hard ceiling.
+  // Loudness, with a short fade at each end and a hard ceiling.
   const gain = target.rms / Math.max(1e-6, rmsOf(x))
-  const fade = Math.round(rate * 0.01)
+  const fade = Math.round(rate * 0.005)
   let peak = 0
   for (let i = 0; i < x.length; i++) {
-    const edge = Math.min(1, i / fade, (x.length - 1 - i) / fade)
-    x[i] *= gain * edge
+    x[i] *= gain * Math.min(1, i / fade, (x.length - 1 - i) / fade)
     peak = Math.max(peak, Math.abs(x[i]))
   }
   if (peak > 0.98) for (let i = 0; i < x.length; i++) x[i] *= 0.98 / peak
 
-  return { samples: x, source, pitchRatio }
+  return { samples: x, sourcePitch }
 }
 
 /** 16-bit PCM WAV, for downloading the result. */

@@ -61,12 +61,12 @@ export function Thirteen() {
     // Let the status render before the (synchronous) number crunching.
     setTimeout(() => {
       try {
-        const { samples, source, pitchRatio } = convert(toMono(buffer), buffer.sampleRate, profile)
+        const { samples, sourcePitch } = convert(toMono(buffer), buffer.sampleRate, profile)
         setResultUrl(URL.createObjectURL(toWav(samples, buffer.sampleRate)))
         setStatus('done')
         setMessage(
-          `Done. Your pitch: ${hz(source.pitch)}, target: ${hz(profile.pitch)} ` +
-            `(shifted ×${pitchRatio.toFixed(2)}), length ${profile.duration.toFixed(2)} s.`,
+          `Done. Your pitch: ${hz(sourcePitch)}, target: ${hz(profile.pitch)}, ` +
+            `length ${profile.duration.toFixed(2)} s.`,
         )
       } catch (err) {
         setStatus('error')
@@ -77,7 +77,10 @@ export function Thirteen() {
 
   const start = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await navigator.mediaDevices.getUserMedia({
+        // Call-style clean-up eats the soft "th" and "t" sounds.
+        audio: { echoCancellation: false, noiseSuppression: false },
+      })
       const chunks: Blob[] = []
       const rec = new MediaRecorder(stream)
       rec.ondataavailable = (e) => chunks.push(e.data)
@@ -167,8 +170,7 @@ export function Thirteen() {
       <h2>Reference voice</h2>
       <p>
         Your recording is matched to a noise-reduced clip of Anthony Hudson
-        saying "13": its pitch, timing and tone are measured and copied onto
-        your take. You can swap in a different clip below.
+        shouting "13": its pitch, timing and tone are followed moment by moment. You can swap in a different clip below.
       </p>
       <label className="day-picker">
         Use a different clip
@@ -192,9 +194,9 @@ export function Thirteen() {
       <h2>How it works</h2>
       <ol>
         <li>Silence is trimmed from both ends of your take.</li>
-        <li>Your pitch is measured and shifted to match the reference.</li>
-        <li>It's stretched to the reference's length, keeping the new pitch.</li>
-        <li>An equaliser reshapes your tone to match the reference's spectrum.</li>
+        <li>Your take is lined up with the reference sound by sound: "th", "ir", "t", "ee", "n".</li>
+        <li>Each cycle of your voice is re-spaced to follow the reference's pitch curve.</li>
+        <li>Every few milliseconds, a filter reshapes your tone and volume to match the reference.</li>
       </ol>
       <p>Everything happens in your browser; nothing is uploaded.</p>
     </article>
