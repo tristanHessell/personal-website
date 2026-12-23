@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { analyse, convert, DEFAULT_TARGET, toMono, toWav, type VoiceProfile } from '../voice/thirteen'
+import {
+  analyse,
+  convert,
+  DEFAULT_STRENGTH,
+  DEFAULT_TARGET,
+  toMono,
+  toWav,
+  type VoiceProfile,
+} from '../voice/thirteen'
 
 type Status = 'idle' | 'recording' | 'processing' | 'done' | 'error'
 
@@ -27,7 +35,9 @@ export function Thirteen() {
   const [original, setOriginal] = useState<AudioBuffer | null>(null)
   const [resultUrl, setResultUrl] = useState<string | null>(null)
   const [originalUrl, setOriginalUrl] = useState<string | null>(null)
+  const [strength, setStrength] = useState(DEFAULT_STRENGTH)
   const recorder = useRef<MediaRecorder | null>(null)
+  const pending = useRef<number | undefined>(undefined)
 
   // Load the built-in, noise-reduced clip of Anthony Hudson saying "13".
   useEffect(() => {
@@ -55,24 +65,25 @@ export function Thirteen() {
     if (originalUrl) URL.revokeObjectURL(originalUrl)
   }, [originalUrl])
 
-  const process = (buffer: AudioBuffer, profile: VoiceProfile) => {
+  const process = (buffer: AudioBuffer, profile: VoiceProfile, amount: number, delay = 30) => {
     setStatus('processing')
     setMessage('Turning it into "13"…')
     // Let the status render before the (synchronous) number crunching.
-    setTimeout(() => {
+    clearTimeout(pending.current)
+    pending.current = window.setTimeout(() => {
       try {
-        const { samples, sourcePitch } = convert(toMono(buffer), buffer.sampleRate, profile)
+        const { samples, sourcePitch } = convert(toMono(buffer), buffer.sampleRate, profile, amount)
         setResultUrl(URL.createObjectURL(toWav(samples, buffer.sampleRate)))
         setStatus('done')
         setMessage(
-          `Done. Your pitch: ${hz(sourcePitch)}, target: ${hz(profile.pitch)}, ` +
-            `length ${profile.duration.toFixed(2)} s.`,
+          `Done. Your pitch: ${hz(sourcePitch)}, reference: ${hz(profile.pitch)}, ` +
+            `length ${(samples.length / buffer.sampleRate).toFixed(2)} s.`,
         )
       } catch (err) {
         setStatus('error')
         setMessage(`Something went wrong: ${(err as Error).message}`)
       }
-    }, 30)
+    }, delay)
   }
 
   const start = async () => {
@@ -91,7 +102,7 @@ export function Thirteen() {
         try {
           const buffer = await decode(blob)
           setOriginal(buffer)
-          process(buffer, target)
+          process(buffer, target, strength)
         } catch {
           setStatus('error')
           setMessage('Could not read the recording. Please try again.')
@@ -109,6 +120,12 @@ export function Thirteen() {
 
   const stop = () => recorder.current?.stop()
 
+  const changeStrength = (amount: number) => {
+    setStrength(amount)
+    // Wait for the slider to settle before converting again.
+    if (original) process(original, target, amount, 300)
+  }
+
   const loadReference = async (file: File | undefined) => {
     if (!file) return
     try {
@@ -116,7 +133,7 @@ export function Thirteen() {
       const profile = analyse(toMono(buffer), buffer.sampleRate)
       setTarget(profile)
       setReferenceName(file.name)
-      if (original) process(original, profile)
+      if (original) process(original, profile, strength)
     } catch {
       setMessage('That file could not be read as audio.')
     }
@@ -126,8 +143,8 @@ export function Thirteen() {
     <article className="prose" aria-labelledby="thirteen-title">
       <h1 id="thirteen-title">13</h1>
       <p className="lede">
-        Say "thirteen" into your microphone and this reshapes it to sound as
-        close as possible to Anthony Hudson saying "13".
+        Say "thirteen" into your microphone and this gives it the delivery of
+        Anthony Hudson shouting "13", while keeping it your voice.
       </p>
 
       <div className="actions">
@@ -147,6 +164,20 @@ export function Thirteen() {
         )}
       </div>
       <p aria-live="polite">{message}</p>
+      <label className="day-picker">
+        Blend: you to Anthony Hudson
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={Math.round(strength * 100)}
+          aria-valuetext={`${Math.round(strength * 100)}% Anthony Hudson`}
+          disabled={status === 'recording' || !target.track}
+          onChange={(e) => changeStrength(Number(e.target.value) / 100)}
+        />
+        {Math.round(strength * 100)}%
+      </label>
 
       {originalUrl && (
         <p>
@@ -169,8 +200,8 @@ export function Thirteen() {
 
       <h2>Reference voice</h2>
       <p>
-        Your recording is matched to a noise-reduced clip of Anthony Hudson
-        shouting "13": its pitch, timing and tone are followed moment by moment. You can swap in a different clip below.
+        Your delivery is modelled on a noise-reduced clip of Anthony Hudson
+        shouting "13". You can swap in a different clip below.
       </p>
       <label className="day-picker">
         Use a different clip
@@ -195,8 +226,9 @@ export function Thirteen() {
       <ol>
         <li>Silence is trimmed from both ends of your take.</li>
         <li>Your take is lined up with the reference sound by sound: "th", "ir", "t", "ee", "n".</li>
-        <li>Each cycle of your voice is re-spaced to follow the reference's pitch curve.</li>
-        <li>Every few milliseconds, a filter reshapes your tone and volume to match the reference.</li>
+        <li>Your timing and pitch curve are moved towards the reference's.</li>
+        <li>Every few milliseconds, a filter moves your tone and volume part of the way too.</li>
+        <li>The blend slider sets how far. Tone moves least, because it's what makes it your voice.</li>
       </ol>
       <p>Everything happens in your browser; nothing is uploaded.</p>
     </article>

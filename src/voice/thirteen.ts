@@ -1,17 +1,16 @@
 /**
- * "13": turn a microphone recording into something as close as we can get to
- * a reference recording of Anthony Hudson saying "13".
+ * "13": make a microphone recording sound like its speaker doing Anthony
+ * Hudson's shout of "13". The delivery comes from a reference recording, but
+ * the voice should stay recognisably the user's, so every step is a blend
+ * between the two, controlled by `strength` (0 = the take, 1 = the reference).
  *
- * Everything runs in the browser on raw samples. Rather than matching
- * averages, the take follows the reference moment by moment:
+ * Everything runs in the browser on raw samples:
  *  1. trim the silence around the take,
  *  2. track pitch, voicing and spectral envelope of both recordings,
- *  3. line the two up sound by sound (dynamic time warping), so the user's
- *     "th", "ir", "t", "ee" and "n" land where the reference's do,
- *  4. rebuild the take pitch-synchronously (PSOLA) on the reference's pitch
- *     curve,
- *  5. filter each frame so its spectral envelope and level match the
- *     reference's at that instant.
+ *  3. line the two up sound by sound (dynamic time warping),
+ *  4. rebuild the take pitch-synchronously (PSOLA) with its timing and pitch
+ *     curve moved towards the reference's,
+ *  5. filter each frame part of the way to the reference's tone and level.
  *
  * With no reference clip loaded, the take is only moved to a typical adult
  * male pitch and length.
@@ -270,16 +269,33 @@ function trackVoice(x: Float32Array, rate: number): Track {
   return { f0, envelopes }
 }
 
-/** Filter every frame of `x` so its envelope becomes the target's. */
-function matchEnvelopes(x: Float32Array, rate: number, target: Track): Float32Array {
+/**
+ * Filter every frame of `x` towards the target's envelope: `tone` is how far
+ * to move the spectral shape and `level` how far to move the loudness (0-1).
+ */
+function matchEnvelopes(
+  x: Float32Array,
+  rate: number,
+  target: Track,
+  f0: Float32Array,
+  targetAt: Float32Array,
+  tone: number,
+  level: number,
+): Float32Array {
   const out = new Float32Array(x.length)
   const re = new Float64Array(FFT_SIZE)
   const im = new Float64Array(FFT_SIZE)
-  target.envelopes.forEach((wanted, k) => {
+  const total = (e: Float32Array) => e.reduce((a, b) => a + b, 1e-9)
+  targetAt.forEach((position, k) => {
+    const frame = Math.round(position)
+    const wanted = target.envelopes[frame]
     loadFrame(x, k, re, im)
-    const have = smoothSpectrum(re, im, rate, envelopeWidth(target.f0[k]))
+    const width = Math.max(envelopeWidth(f0[k]), envelopeWidth(target.f0[frame]))
+    const have = smoothSpectrum(re, im, rate, width)
+    const loudness = total(wanted) / total(have)
     for (let b = 0; b < BINS; b++) {
-      const g = Math.min(30, Math.sqrt(wanted[b] / (have[b] + 1e-12)))
+      const shape = wanted[b] / (have[b] + 1e-12) / loudness
+      const g = Math.min(30, Math.sqrt(shape ** tone * loudness ** level))
       re[b] *= g
       im[b] *= g
       if (b > 0 && b < BINS - 1) {
@@ -373,6 +389,56 @@ function align(source: Track, target: Track, rate: number): Float32Array {
   })
 }
 
+/** Where each output frame reads from in the two recordings. */
+type Timeline = { sourceAt: Float32Array; targetAt: Float32Array }
+
+/** Blend the two recordings' timing: 0 keeps the source's, 1 uses the target's. */
+function blendTimeline(path: Float32Array, amount: number): Timeline {
+  const times = path.map((s, i) => i * amount + s * (1 - amount))
+  const first = times[0]
+  const count = Math.floor(times[times.length - 1] - first) + 1
+  const sourceAt = new Float32Array(count)
+  const targetAt = new Float32Array(count)
+  let i = 0
+  for (let k = 0; k < count; k++) {
+    while (i < times.length - 2 && times[i + 1] <= first + k) i++
+    const f = clamp((first + k - times[i]) / Math.max(1e-6, times[i + 1] - times[i]), 0, 1)
+    targetAt[k] = Math.min(path.length - 1, i + f)
+    sourceAt[k] = sampleAt(path, targetAt[k])
+  }
+  return { sourceAt, targetAt }
+}
+
+/** Carry the pitch curve across unvoiced gaps so it can be read anywhere. */
+function fillGaps(f0: Float32Array): Float32Array {
+  const voiced = [...f0.keys()].filter((k) => f0[k] > 0)
+  let v = 0
+  return f0.map((f, k) => {
+    if (f || !voiced.length) return f
+    while (v < voiced.length - 1 && voiced[v] < k) v++
+    const b = voiced[v]
+    const a = voiced[Math.max(0, v - 1)]
+    const mix = b > a ? clamp((k - a) / (b - a), 0, 1) : 0
+    return f0[a] * (1 - mix) + f0[b] * mix
+  })
+}
+
+/** Blend the pitch curves on a musical (log) scale, voiced where the source is. */
+function blendPitch(
+  source: Float32Array,
+  target: Float32Array,
+  { sourceAt, targetAt }: Timeline,
+  amount: number,
+): Float32Array {
+  const from = fillGaps(source)
+  const to = fillGaps(target)
+  return sourceAt.map((s, k) => {
+    if (!source[Math.round(s)]) return 0
+    const own = sampleAt(from, s)
+    return own * ((sampleAt(to, targetAt[k]) || own) / own) ** amount
+  })
+}
+
 /* ---------- pitch-synchronous resynthesis ---------- */
 
 type Mark = { at: number; period: number }
@@ -445,7 +511,6 @@ function resynthesise(
   const out = new Float32Array(length)
   const marks = pitchMarks(x, rate, sourceF0)
   const lastFrame = f0.length - 1
-  const level = rmsOf(x)
 
   const addGrain = (mark: Mark, centre: number, weight: number) => {
     const half = mark.period
@@ -470,18 +535,12 @@ function resynthesise(
       if (mix) addGrain(b, at, mix)
       at += rate / f0[k]
     } else {
-      // Unvoiced: overlap short grains, jittered so repeats don't ring. Where
-      // the take is voiced instead, or a brief "t" burst would be repeated
-      // into a rattle, use plain noise for the filter to shape.
-      const voiced = sourceF0[clamp(Math.round(position / HOP), 0, sourceF0.length - 1)] > 0
-      const speed = path[Math.min(lastFrame, k + 2)] - path[Math.max(0, k - 2)]
-      const useNoise = voiced || speed < 2.5
+      // Unvoiced: overlap short grains, jittered so repeats don't ring.
       const from = position + (Math.random() - 0.5) * noiseHalf
       for (let d = -noiseHalf; d < noiseHalf; d++) {
         const i = Math.round(at) + d
         if (i < 0 || i >= length) continue
-        const s = useNoise ? (Math.random() - 0.5) * level : sampleAt(x, from + d)
-        out[i] += (0.5 + 0.5 * Math.cos((Math.PI * d) / noiseHalf)) * s
+        out[i] += (0.5 + 0.5 * Math.cos((Math.PI * d) / noiseHalf)) * sampleAt(x, from + d)
       }
       at += noiseHalf
     }
@@ -504,23 +563,33 @@ export function analyse(samples: Float32Array, rate: number): VoiceProfile {
 
 export type ConvertResult = { samples: Float32Array; sourcePitch: number | null }
 
+/** Enough of the reference to hear the shout, with the user's voice still in it. */
+export const DEFAULT_STRENGTH = 0.5
+
 /** `target` must have been analysed at the same sample rate as `samples`. */
-export function convert(samples: Float32Array, rate: number, target: VoiceProfile): ConvertResult {
+export function convert(
+  samples: Float32Array,
+  rate: number,
+  target: VoiceProfile,
+  strength = DEFAULT_STRENGTH,
+): ConvertResult {
   const speech = trimSilence(samples, rate)
   const source = trackVoice(speech, rate)
   const sourcePitch = medianPitch(source.f0)
-  const length = Math.round(target.duration * rate)
 
   let x: Float32Array
   if (target.track) {
-    const path = align(source, target.track, rate)
-    x = resynthesise(speech, rate, source.f0, target.track.f0, path, length)
-    // Start at a sensible level, then let a second pass mop up what the
-    // first leaves behind (neighbouring frames overlap).
+    // Delivery (timing, pitch, loudness) carries the shout, while tone carries
+    // whose voice it is, so delivery moves further than tone.
+    const delivery = Math.sqrt(strength)
+    const timeline = blendTimeline(align(source, target.track, rate), delivery)
+    const f0 = blendPitch(source.f0, target.track.f0, timeline, delivery)
+    x = resynthesise(speech, rate, source.f0, f0, timeline.sourceAt, f0.length * HOP)
     const gain = target.rms / Math.max(1e-6, rmsOf(x))
     x = x.map((v) => v * gain)
-    for (let pass = 0; pass < 2; pass++) x = matchEnvelopes(x, rate, target.track)
+    x = matchEnvelopes(x, rate, target.track, f0, timeline.targetAt, strength, delivery)
   } else {
+    const length = Math.round(target.duration * rate)
     const frames = Math.floor(length / HOP) + 1
     const path = Float32Array.from({ length: frames }, (_, k) => (k / frames) * (source.f0.length - 1))
     const ratio = sourcePitch && target.pitch ? target.pitch / sourcePitch : 1
