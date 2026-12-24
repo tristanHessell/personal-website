@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { pieceLabel, render, type Piece } from '../art/generate'
 import { DailyAnimation } from '../components/DailyAnimation'
 import { DailySoundtrack } from '../components/DailySoundtrack'
+import { dayValue } from '../date'
 import { useResolvedTheme } from '../theme'
 
 const fmt = new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' })
@@ -15,14 +16,6 @@ function addDays(d: Date, n: number) {
 /** The range an <input type="date"> can hold with a four-digit year. */
 const MIN_DAY = '0001-01-01'
 const MAX_DAY = '9999-12-31'
-
-/** "YYYY-MM-DD" for an <input type="date">, in local time. */
-function dayValue(d: Date) {
-  const y = String(d.getFullYear()).padStart(4, '0')
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
 
 /** Local midnight on a "YYYY-MM-DD" day. */
 function parseDay(value: string) {
