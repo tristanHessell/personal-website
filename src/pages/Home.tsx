@@ -1,3 +1,4 @@
+import { SocialLinks } from '../components/SocialLinks'
 import { Link } from '../router'
 
 export function Home() {
@@ -17,10 +18,8 @@ export function Home() {
           <Link to="/art" className="button button-secondary">
             See today's art
           </Link>
-          <a className="button button-secondary" href="https://github.com/tristanhessell">
-            GitHub profile
-          </a>
         </p>
+        <SocialLinks />
       </section>
 
     </>

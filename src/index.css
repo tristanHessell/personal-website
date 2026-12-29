@@ -173,6 +173,7 @@ main:focus {
 }
 /* 44×44px minimum target size (WCAG 2.5.5 AAA) */
 .nav-list a,
+.social-links a,
 .theme-toggle,
 .button {
   min-height: 2.75rem;
@@ -260,6 +261,26 @@ main {
 .button-secondary:hover {
   background: transparent;
   color: var(--accent-hover);
+}
+
+/* Same height as the button it replaces, so the page doesn't jump. */
+.email-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+}
+
+.social-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+.prose .social-links li + li {
+  margin-top: 0;
 }
 
 .prose {

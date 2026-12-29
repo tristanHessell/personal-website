@@ -1,3 +1,7 @@
+import { EmailReveal } from '../components/EmailReveal'
+import { SocialLinks } from '../components/SocialLinks'
+import { LINKEDIN_URL } from '../contact'
+
 export function About() {
   return (
     <article className="prose" aria-labelledby="about-title">
@@ -23,9 +27,13 @@ export function About() {
 
       <h2>Get in touch</h2>
       <p>
-        The best way to reach me is through{' '}
-        <a href="https://github.com/tristanhessell">my GitHub profile</a>.
+        The best way to reach me is by email or on{' '}
+        <a href={LINKEDIN_URL}>LinkedIn</a>.
       </p>
+      <p>
+        <EmailReveal />
+      </p>
+      <SocialLinks />
     </article>
   )
 }
