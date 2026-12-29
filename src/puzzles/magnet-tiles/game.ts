@@ -228,11 +228,8 @@ function generateRandomStart(rng: Rand): State {
 }
 
 /**
- * Heuristic check that a starting board is worth playing. DELIBERATELY SIMPLE:
- * there is no solver any more, so this can't prove anything about difficulty.
- * For now it only rejects boards that are already solved, or that are nearly
- * solved because three or more colours are already in one piece. Replace or
- * extend it later (for example, score how scattered each colour is).
+ * Simple check that a starting board is worth playing: rejects boards that are
+ * already solved, or nearly so because two or more colours are in one piece.
  */
 function isAcceptableStart(state: State): boolean {
   if (isSolved(state)) return false
