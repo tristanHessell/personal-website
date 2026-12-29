@@ -2,29 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { pieceLabel, render, type Piece } from '../art/generate'
 import { DailyAnimation } from '../components/DailyAnimation'
 import { DailySoundtrack } from '../components/DailySoundtrack'
-import { dayValue } from '../date'
+import { DayPicker } from '../components/DayPicker'
 import { useResolvedTheme } from '../theme'
 
 const fmt = new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' })
-
-function addDays(d: Date, n: number) {
-  const x = new Date(d)
-  x.setDate(x.getDate() + n)
-  return x
-}
-
-/** The range an <input type="date"> can hold with a four-digit year. */
-const MIN_DAY = '0001-01-01'
-const MAX_DAY = '9999-12-31'
-
-/** Local midnight on a "YYYY-MM-DD" day. */
-function parseDay(value: string) {
-  const [y, m, d] = value.split('-').map(Number)
-  const x = new Date(2000, 0, 1)
-  // Not new Date(y, m, d), which reads the years 0 to 99 as 1900 to 1999.
-  x.setFullYear(y, m - 1, d)
-  return x
-}
 
 export function Art() {
   const [today] = useState(() => new Date())
@@ -68,42 +49,7 @@ export function Art() {
           birthday, an anniversary, next Tuesday. Everyone sees the same thing
           for the same date.
         </p>
-        <div className="actions" role="group" aria-label="Browse other days">
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => setDate(addDays(date, -1))}
-            disabled={dayValue(date) === MIN_DAY}
-          >
-            Previous day
-          </button>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => setDate(addDays(date, 1))}
-            disabled={dayValue(date) === MAX_DAY}
-          >
-            Next day
-          </button>
-          {!isToday && (
-            <button type="button" className="button" onClick={() => setDate(today)}>
-              Back to today
-            </button>
-          )}
-        </div>
-        <label className="day-picker">
-          Jump to day
-          <input
-            type="date"
-            min={MIN_DAY}
-            max={MAX_DAY}
-            value={dayValue(date)}
-            onChange={(e) => {
-              // Empty while the date is incomplete; invalid if typed out of range.
-              if (e.target.value && e.target.validity.valid) setDate(parseDay(e.target.value))
-            }}
-          />
-        </label>
+        <DayPicker date={date} today={today} onChange={setDate} />
       </section>
 
       <div className="art-grid">

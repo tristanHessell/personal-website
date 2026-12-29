@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
+import { DayPicker } from '../components/DayPicker'
 import { dayValue } from '../date'
 import { createBoard, type Board, type BoardStatus } from '../puzzles/magnet-tiles/board'
 import { dailyStart } from '../puzzles/magnet-tiles/game'
 
 const fmt = new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' })
 
-function statusText({ moves, selected, solved }: BoardStatus): string {
-  if (solved) return `Solved in ${moves} ${moves === 1 ? 'move' : 'moves'}. Come back tomorrow for a new board.`
+function statusText({ moves, selected, solved }: BoardStatus, isToday: boolean): string {
+  if (solved) {
+    const next = isToday ? 'Come back tomorrow or pick another day' : 'Pick another day'
+    return `Solved in ${moves} ${moves === 1 ? 'move' : 'moves'}. ${next} for a new board.`
+  }
   if (selected === 1) return 'Use the arrow keys to move the selected tile, or click a neighbour to add it.'
   if (selected > 1)
     return `Drag any of the ${selected} selected tiles, or use the arrow keys, to move them together.`
@@ -15,15 +19,18 @@ function statusText({ moves, selected, solved }: BoardStatus): string {
 
 export function MagnetTiles() {
   const [today] = useState(() => new Date())
+  const [date, setDate] = useState(today)
+  const day = dayValue(date)
+  const isToday = day === dayValue(today)
   const [status, setStatus] = useState<BoardStatus>({ moves: 0, selected: 0, solved: false })
   const stageRef = useRef<HTMLDivElement>(null)
   const boardRef = useRef<Board | null>(null)
 
   useEffect(() => {
-    const board = createBoard(stageRef.current!, dailyStart(dayValue(today)), setStatus)
+    const board = createBoard(stageRef.current!, dailyStart(day), setStatus)
     boardRef.current = board
     return () => board.destroy()
-  }, [today])
+  }, [day])
 
   return (
     <>
@@ -36,11 +43,18 @@ export function MagnetTiles() {
       </section>
 
       <section aria-labelledby="magnet-day">
-        <h2 id="magnet-day">{fmt.format(today)}</h2>
-        <p>The date sets where the tiles start, so everyone gets the same board each day.</p>
+        <h2 id="magnet-day" aria-live="polite">
+          {fmt.format(date)}
+          {isToday && <span className="day-badge">Today</span>}
+        </h2>
+        <p>
+          The date sets where the tiles start, so everyone gets the same board
+          for the same day. Pick any day to play its board.
+        </p>
+        <DayPicker date={date} today={today} onChange={setDate} />
         <div ref={stageRef} className="magnet-stage" role="group" aria-label="Board" />
         <p className="magnet-status" role="status">
-          {statusText(status)}
+          {statusText(status, isToday)}
         </p>
         <div className="actions">
           <button

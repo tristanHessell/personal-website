@@ -359,6 +359,8 @@ export function createBoard(
       return
     }
     if (drag) return
+    // Arrow keys, letters and undo belong to a field while it has focus.
+    if (e.target instanceof HTMLInputElement) return
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
       e.preventDefault()
       undo()

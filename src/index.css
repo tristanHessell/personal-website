@@ -294,7 +294,7 @@ main {
   }
 }
 
-/* Generative art */
+/* Day picker */
 .day-picker {
   display: flex;
   flex-wrap: wrap;
@@ -313,6 +313,7 @@ main {
   border: 2px solid var(--border);
   border-radius: var(--radius);
 }
+/* Generative art */
 .art-figure {
   margin: 1.5rem 0;
   max-width: 40rem;
