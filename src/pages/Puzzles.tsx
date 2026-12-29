@@ -7,6 +7,12 @@ const PUZZLES = [
     description:
       'Slide magnetic tiles until each colour is in one piece, without letting the group come apart. A new board every day.',
   },
+  {
+    to: '/puzzles/tilt',
+    name: 'Tilt',
+    description:
+      'Tilt the board to slide every marble at once, and merge them until one of each colour is left. A new board every day.',
+  },
 ]
 
 export function Puzzles() {

@@ -449,28 +449,35 @@ main {
   touch-action: none;
   transition: transform 0.16s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
-.magnet-tile::after {
+.magnet-tile::after,
+.tilt-marble::after {
   content: '';
   position: absolute;
   inset: 30%;
   background: #ffffff;
 }
-.magnet-tile.c0 {
+.magnet-tile.c0,
+.tilt-marble.c0 {
   background-color: #3f6ae6;
 }
-.magnet-tile.c0::after {
+.magnet-tile.c0::after,
+.tilt-marble.c0::after {
   border-radius: 50%;
 }
-.magnet-tile.c1 {
+.magnet-tile.c1,
+.tilt-marble.c1 {
   background-color: #b87a00;
 }
-.magnet-tile.c1::after {
+.magnet-tile.c1::after,
+.tilt-marble.c1::after {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
-.magnet-tile.c2 {
+.magnet-tile.c2,
+.tilt-marble.c2 {
   background-color: #d9366f;
 }
-.magnet-tile.c2::after {
+.magnet-tile.c2::after,
+.tilt-marble.c2::after {
   clip-path: polygon(50% 5%, 100% 90%, 0 90%);
 }
 .magnet-tile.c3 {
@@ -497,11 +504,11 @@ main {
 .magnet-stage.instant .magnet-tile {
   transition: none;
 }
-.magnet-status {
+.puzzle-status {
   min-height: 3.2em; /* two lines, so the buttons don't jump as it changes */
   margin: 0;
 }
-.magnet-moves {
+.puzzle-moves {
   display: flex; /* one item in .actions, so the two counts wrap together */
   gap: 0.75rem;
   align-self: center;
@@ -514,6 +521,77 @@ main {
 }
 @media (forced-colors: active) {
   .magnet-tile {
+    forced-color-adjust: none;
+  }
+}
+
+/* Tilt puzzle. Everything is a --cell square moved by whole cells, so a
+   translate of 100% is one cell. --size is set from JS. Marbles share their
+   colours and marks with the magnet tiles. */
+.tilt-board {
+  --cell: calc(100% / var(--size));
+  position: relative;
+  width: min(100%, 28rem, 70svh);
+  aspect-ratio: 1;
+  margin-block: 1.5rem 0.75rem;
+  background: var(--surface);
+  outline: 1px solid var(--border);
+  cursor: grab;
+  touch-action: none; /* a swipe tilts the board instead of scrolling */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tilt-board.solved {
+  outline: 3px solid var(--accent);
+  cursor: default;
+}
+.tilt-board:focus-visible {
+  outline: 3px solid var(--focus);
+}
+.tilt-wall,
+.tilt-marble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cell);
+  height: var(--cell);
+}
+.tilt-wall {
+  background: var(--border);
+}
+.tilt-marble {
+  z-index: 1;
+  border: 0.25rem solid transparent;
+  background-clip: padding-box;
+  border-radius: 50%;
+  transition: transform 0.18s ease-in;
+}
+/* Slides under the marble it merges with, then disappears. */
+.tilt-marble.merged {
+  z-index: 0;
+  visibility: hidden;
+  transition:
+    transform 0.18s ease-in,
+    visibility 0s 0.18s;
+}
+.tilt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+.tilt-controls .button {
+  font-size: 1.375rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tilt-marble,
+  .tilt-marble.merged {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .tilt-wall,
+  .tilt-marble {
     forced-color-adjust: none;
   }
 }

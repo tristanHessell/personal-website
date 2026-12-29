@@ -3,7 +3,7 @@ import { DayPicker } from '../components/DayPicker'
 import { dayValue } from '../date'
 import { createBoard, type Board, type BoardStatus } from '../puzzles/magnet-tiles/board'
 import { dailyStart } from '../puzzles/magnet-tiles/game'
-import { bestMoves, saveMoves } from '../puzzles/magnet-tiles/results'
+import { bestMoves, saveMoves } from '../puzzles/results'
 
 const fmt = new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' })
 
@@ -24,14 +24,14 @@ export function MagnetTiles() {
   const day = dayValue(date)
   const isToday = day === dayValue(today)
   const [status, setStatus] = useState<BoardStatus>({ moves: 0, selected: 0, solved: false })
-  const best = bestMoves(day)
+  const best = bestMoves('magnet-tiles', day)
   const stageRef = useRef<HTMLDivElement>(null)
   const boardRef = useRef<Board | null>(null)
 
   useEffect(() => {
     const board = createBoard(stageRef.current!, dailyStart(day), (next) => {
       // Saved first, so the render that follows reads the new best.
-      if (next.solved) saveMoves(day, next.moves)
+      if (next.solved) saveMoves('magnet-tiles', day, next.moves)
       setStatus(next)
     })
     boardRef.current = board
@@ -59,7 +59,7 @@ export function MagnetTiles() {
         </p>
         <DayPicker date={date} today={today} onChange={setDate} />
         <div ref={stageRef} className="magnet-stage" role="group" aria-label="Board" />
-        <p className="magnet-status" role="status">
+        <p className="puzzle-status" role="status">
           {statusText(status, isToday)}
         </p>
         <div className="actions">
@@ -79,7 +79,7 @@ export function MagnetTiles() {
           >
             Restart
           </button>
-          <div className="magnet-moves">
+          <div className="puzzle-moves">
             <span>Moves: {status.moves}</span>
             {best !== null && <span>Best: {best}</span>}
           </div>

@@ -7,6 +7,7 @@ import { NotFound } from './pages/NotFound'
 import { Projects } from './pages/Projects'
 import { Puzzles } from './pages/Puzzles'
 import { Thirteen } from './pages/Thirteen'
+import { Tilt } from './pages/Tilt'
 import { Router, useRouter } from './router'
 
 const ROUTES: Record<string, { title: string; Page: () => React.JSX.Element }> = {
@@ -17,6 +18,7 @@ const ROUTES: Record<string, { title: string; Page: () => React.JSX.Element }> =
   '/projects/13': { title: '13', Page: Thirteen },
   '/puzzles': { title: 'Puzzles', Page: Puzzles },
   '/puzzles/magnet-tiles': { title: 'Magnet tiles', Page: MagnetTiles },
+  '/puzzles/tilt': { title: 'Tilt', Page: Tilt },
 }
 
 function Routes() {

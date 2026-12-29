@@ -10,7 +10,8 @@
  * State is plain data (tiles carry their own, possibly negative, coordinates)
  * and every function is pure, so the UI is a thin renderer.
  */
-import { mulberry32, pick, type Rand } from '../../art/generate'
+import { pick, type Rand } from '../../art/generate'
+import { seededRand, shuffled } from '../random'
 
 export type Color = 0 | 1 | 2 | 3
 
@@ -49,28 +50,6 @@ const STEP: Record<Dir, readonly [number, number]> = {
 
 /** Map keys for coordinates. A string is simple, and fast enough for 16 tiles. */
 const key = (x: number, y: number): string => `${x},${y}`
-
-/** FNV-1a: turns a string such as "2026-12-16#0" into a 32-bit seed. */
-function hashStringToSeed(s: string): number {
-  let h = 0x811c9dc5
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  return h >>> 0
-}
-
-/** Fisher-Yates shuffle that returns a new array and uses the supplied RNG. */
-function shuffled<T>(items: readonly T[], rng: Rand): T[] {
-  const a = [...items]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    const swap = a[i]
-    a[i] = a[j]
-    a[j] = swap
-  }
-  return a
-}
 
 /**
  * Counts how many of `tiles` are reachable from the first one by orthogonal
@@ -254,5 +233,5 @@ function generateStart(rng: Rand, maxAttempts = 100): State {
  * everyone gets the same board on the same day.
  */
 export function dailyStart(day: string): State {
-  return generateStart(mulberry32(hashStringToSeed(`${day}#0`)))
+  return generateStart(seededRand(`${day}#0`))
 }
