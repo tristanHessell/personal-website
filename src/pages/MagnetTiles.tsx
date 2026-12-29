@@ -79,8 +79,10 @@ export function MagnetTiles() {
           >
             Restart
           </button>
-          <span className="magnet-moves">Moves: {status.moves}</span>
-          {best !== null && <span className="magnet-moves">Best: {best}</span>}
+          <div className="magnet-moves">
+            <span>Moves: {status.moves}</span>
+            {best !== null && <span>Best: {best}</span>}
+          </div>
         </div>
       </section>
 
