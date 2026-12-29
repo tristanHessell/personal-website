@@ -3,6 +3,7 @@ import { DayPicker } from '../components/DayPicker'
 import { dayValue } from '../date'
 import { createBoard, type Board, type BoardStatus } from '../puzzles/magnet-tiles/board'
 import { dailyStart } from '../puzzles/magnet-tiles/game'
+import { saveMoves } from '../puzzles/magnet-tiles/results'
 
 const fmt = new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' })
 
@@ -27,7 +28,10 @@ export function MagnetTiles() {
   const boardRef = useRef<Board | null>(null)
 
   useEffect(() => {
-    const board = createBoard(stageRef.current!, dailyStart(day), setStatus)
+    const board = createBoard(stageRef.current!, dailyStart(day), (next) => {
+      setStatus(next)
+      if (next.solved) saveMoves(day, next.moves)
+    })
     boardRef.current = board
     return () => board.destroy()
   }, [day])
