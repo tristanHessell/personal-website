@@ -165,6 +165,7 @@ main:focus {
 }
 .nav-list {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
   list-style: none;
   margin: 0;
@@ -377,4 +378,118 @@ main {
 }
 .project-list h2 {
   margin-bottom: 0.25rem;
+}
+
+/* Magnet tiles puzzle. --cell is set from JS and drives every tile size. */
+.magnet-stage {
+  display: grid;
+  height: clamp(18rem, 60svh, 36rem);
+  margin-block: 1.5rem 0.75rem;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  touch-action: none; /* a finger on empty space draws a selection box */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.magnet-stage.solved {
+  outline: 3px solid var(--accent);
+}
+.magnet-board {
+  position: relative;
+  margin: auto;
+}
+/* Positioned in viewport px from JS. */
+.magnet-select-box {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+  outline: 2px dashed var(--text);
+  outline-offset: -2px;
+}
+/* Tile colours are ≥ 3:1 against --surface in both themes. Each also has its
+   own mark, so the puzzle never depends on telling hues apart. */
+.magnet-tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cell);
+  height: var(--cell);
+  padding: 0;
+  /* A transparent border plus background-clip makes the gaps between tiles. */
+  border: calc(var(--cell) * 0.05) solid transparent;
+  background-clip: padding-box;
+  border-radius: calc(var(--cell) * 0.24);
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.16s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.magnet-tile::after {
+  content: '';
+  position: absolute;
+  inset: 30%;
+  background: #ffffff;
+}
+.magnet-tile.c0 {
+  background-color: #3f6ae6;
+}
+.magnet-tile.c0::after {
+  border-radius: 50%;
+}
+.magnet-tile.c1 {
+  background-color: #b87a00;
+}
+.magnet-tile.c1::after {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.magnet-tile.c2 {
+  background-color: #d9366f;
+}
+.magnet-tile.c2::after {
+  clip-path: polygon(50% 5%, 100% 90%, 0 90%);
+}
+.magnet-tile.c3 {
+  background-color: #1a9270;
+}
+.magnet-tile.c3::after {
+  border-radius: 18%;
+}
+.magnet-tile[aria-disabled='true'] {
+  cursor: default;
+}
+.magnet-tile.selected {
+  box-shadow: 0 0 0 calc(var(--cell) * 0.05) var(--text);
+}
+.magnet-tile:focus-visible {
+  z-index: 1;
+  border-radius: calc(var(--cell) * 0.24);
+}
+.magnet-tile.dragging {
+  cursor: grabbing;
+  z-index: 2;
+  transition: none;
+}
+.magnet-stage.instant .magnet-tile {
+  transition: none;
+}
+.magnet-status {
+  min-height: 3.2em; /* two lines, so the buttons don't jump as it changes */
+  margin: 0;
+}
+.magnet-moves {
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .magnet-tile {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .magnet-tile {
+    forced-color-adjust: none;
+  }
 }
