@@ -36,6 +36,11 @@ export function Art() {
           Art made by code. Each piece is drawn from rules and a pinch of
           randomness, so no two are quite the same.
         </p>
+        <p>
+          These works are an exploration of what can be done with randomness and
+          produced with the strong guidance of AI. Static, Motion and Sound. Any
+          evocation of feeling or thoughts is unintentional.
+        </p>
       </section>
 
       <section aria-labelledby="day-title" className="day-bar">
