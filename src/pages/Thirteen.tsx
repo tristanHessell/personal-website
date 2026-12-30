@@ -224,6 +224,11 @@ export function Thirteen() {
         </p>
       )}
 
+      <h2>Why "thirteen"?</h2>
+      <p>
+        See <a href="https://youtu.be/BZArY0CZ6AY">https://youtu.be/BZArY0CZ6AY</a>.
+      </p>
+
       <h2>How it works</h2>
       <ol>
         <li>Silence is trimmed from both ends of your take.</li>

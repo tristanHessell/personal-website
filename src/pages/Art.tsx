@@ -36,6 +36,11 @@ export function Art() {
           Art made by code. Each piece is drawn from rules and a pinch of
           randomness, so no two are quite the same.
         </p>
+        <p>
+          These works are an exploration of what can be done with randomness and
+          produced with the strong guidance of AI. Static, Motion and Sound. Any
+          evocation of feeling or thoughts is unintentional.
+        </p>
       </section>
 
       <section aria-labelledby="day-title" className="day-bar">
@@ -47,8 +52,7 @@ export function Art() {
         <p>
           Every date produces its own seed, which shapes the colours, the styles
           and every detail of the pieces below. Pick today or any day before it:
-          a birthday, an anniversary, last Tuesday. Everyone sees the same thing
-          for the same date.
+          a birthday, an anniversary, last Tuesday.
         </p>
         <DayPicker date={date} today={today} onChange={setDate} />
       </section>

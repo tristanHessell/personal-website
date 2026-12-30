@@ -14,9 +14,9 @@ const PROJECTS: Project[] = [
   },
   {
     href: 'https://www.hessellmakes.com.au',
-    name: 'Hessellmakes',
+    name: 'HessellMakes',
     description:
-      "Custom, hand-stitched soccer balls. This one isn't mine: it's made and run by my sister.",
+      'Custom, hand-stitched kangaroo leather soccer balls. The "Hessell" here is my sister, not me.',
   },
 ]
 
