@@ -6,9 +6,8 @@ export function dayValue(d: Date) {
   return `${y}-${m}-${day}`
 }
 
-/** The range an <input type="date"> can hold with a four-digit year. */
+/** The earliest day an <input type="date"> can hold. */
 export const MIN_DAY = '0001-01-01'
-export const MAX_DAY = '9999-12-31'
 
 /** Local midnight on a "YYYY-MM-DD" day. */
 export function parseDay(value: string) {
