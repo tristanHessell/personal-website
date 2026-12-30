@@ -87,6 +87,7 @@ export function Thirteen() {
   }
 
   const start = async () => {
+    if (status === 'processing') return
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         // Call-style clean-up eats the soft "th" and "t" sounds.
@@ -157,7 +158,8 @@ export function Thirteen() {
             type="button"
             className="button"
             onClick={start}
-            disabled={status === 'processing'}
+            // Not `disabled`, which would drop keyboard focus after pressing Stop.
+            aria-disabled={status === 'processing'}
           >
             {original ? 'Record again' : 'Record'}
           </button>
@@ -183,14 +185,14 @@ export function Thirteen() {
         <p>
           <strong>You</strong>
           <br />
-          <audio controls src={originalUrl} />
+          <audio controls aria-label="Your recording" src={originalUrl} />
         </p>
       )}
       {resultUrl && status !== 'processing' && (
         <p>
           <strong>"13"</strong>
           <br />
-          <audio controls autoPlay src={resultUrl} />
+          <audio controls autoPlay aria-label='Your recording as "13"' src={resultUrl} />
           <br />
           <a href={resultUrl} download="13.wav">
             Download 13.wav
@@ -218,7 +220,7 @@ export function Thirteen() {
         <p>
           <strong>Reference</strong>
           <br />
-          <audio controls src={REFERENCE_URL} />
+          <audio controls aria-label="Reference clip" src={REFERENCE_URL} />
         </p>
       )}
 

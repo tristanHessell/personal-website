@@ -24,8 +24,22 @@ import {
   type State,
 } from './game'
 
-export type BoardStatus = { moves: number; selected: number; solved: boolean }
-export type Board = { undo: () => void; restart: () => void; destroy: () => void }
+export type BoardStatus = {
+  moves: number
+  selected: number
+  solved: boolean
+  /** Directions the selected tiles can move in. */
+  legal: Dir[]
+  /** What the last action did, for screen readers. Sighted players see it happen. */
+  news: string
+}
+export type Board = {
+  /** Moves the selected tiles one cell, if they can go that way. */
+  move: (dir: Dir) => void
+  undo: () => void;
+  restart: () => void
+  destroy: () => void
+}
 
 const MIN_CELL = 18
 const MAX_CELL = 72
@@ -81,6 +95,7 @@ export function createBoard(
   let cell = MAX_CELL // current cell size in px, updated on every render
   /** Ids of the selected tiles. Always empty or one connected group. */
   let selected = new Set<number>()
+  let news = ''
   const tileEls = new Map<number, HTMLButtonElement>()
 
   const board = document.createElement('div')
@@ -118,7 +133,8 @@ export function createBoard(
     board.style.height = `${(h + 2) * cell}px`
 
     const solved = isSolved(state)
-    for (const t of state) {
+    // Tiles are created in reading order, which sets the order Tab visits them.
+    for (const t of state.toSorted((a, b) => a.y - b.y || a.x - b.x)) {
       let el = tileEls.get(t.id)
       if (!el) {
         el = createTile(t.id, t.color)
@@ -127,6 +143,10 @@ export function createBoard(
       }
       // Tiles under the pointer are positioned by the drag handler, not here.
       if (!drag?.ids.has(t.id)) el.style.transform = place(t.x - minX + 1, t.y - minY + 1)
+      el.setAttribute(
+        'aria-label',
+        `${COLOR_NAMES[t.color]} tile, row ${t.y - minY + 1}, column ${t.x - minX + 1}`,
+      )
       el.classList.toggle('selected', selected.has(t.id))
       el.setAttribute('aria-pressed', String(selected.has(t.id)))
       // Not `disabled`, which would drop keyboard focus on the winning move.
@@ -134,14 +154,19 @@ export function createBoard(
     }
 
     stage.classList.toggle('solved', solved)
-    onChange({ moves: positions.length - 1, selected: selected.size, solved })
+    onChange({
+      moves: positions.length - 1,
+      selected: selected.size,
+      solved,
+      legal: solved || selected.size === 0 ? [] : legalGroupDirs(state, selected),
+      news,
+    })
   }
 
   function createTile(id: number, color: number): HTMLButtonElement {
     const el = document.createElement('button')
     el.type = 'button'
     el.className = `magnet-tile c${color}`
-    el.setAttribute('aria-label', `${COLOR_NAMES[color]} tile`)
     el.addEventListener('pointerdown', (e) => startDrag(e, id, el))
     el.addEventListener('click', (e) => {
       // Pointer clicks are handled in endDrag. This only catches keyboard
@@ -157,10 +182,20 @@ export function createBoard(
     const next = moveGroup(current(), ids, dir)
     if (!next) return false
     positions.push(next)
+    const solved = isSolved(next)
     // Solved tiles can't be moved, so a selection would only mislead.
-    if (isSolved(next)) selected = new Set()
+    if (solved) selected = new Set()
+    // The visible status announces the win, so don't talk over it.
+    news = solved ? '' : `Moved ${dir}. Moves: ${positions.length - 1}.`
     render()
     return true
+  }
+
+  function move(dir: Dir): void {
+    if (drag || boxSelect || isSolved(current())) return
+    if (selected.size > 0 && play(selected, dir)) return
+    news = selected.size === 0 ? 'Select a tile to move first.' : `Can't move ${dir} from here.`
+    render()
   }
 
   /** Click/activate a tile: grow, shrink or restart the selected group. */
@@ -176,6 +211,7 @@ export function createBoard(
       const grown = new Set(selected).add(id)
       selected = isConnectedGroup(state, grown) ? grown : new Set([id])
     }
+    news = ''
     render()
   }
 
@@ -188,6 +224,7 @@ export function createBoard(
     if (positions.length < 2 || drag || boxSelect) return
     positions.pop()
     keepSelectionConnected()
+    news = `Move undone. Moves: ${positions.length - 1}.`
     render()
   }
 
@@ -195,6 +232,7 @@ export function createBoard(
     if (positions.length < 2 || drag || boxSelect) return
     positions = [positions[0]]
     keepSelectionConnected()
+    news = 'Board restarted.'
     render()
   }
 
@@ -268,6 +306,8 @@ export function createBoard(
   function endDrag(e: PointerEvent): void {
     if (!drag || e.pointerId !== drag.pointerId) return
     const d = finishDrag() as Drag
+    // Not every browser focuses a clicked button, and the letter keys need it.
+    d.el.focus({ preventScroll: true })
     if (!d.moved) {
       select(d.id) // a plain click selects the tile for keyboard play
       return
@@ -342,6 +382,8 @@ export function createBoard(
     if (!boxSelect || e.pointerId !== boxSelect.pointerId) return
     onBoxMove(e) // a plain click never moved, so this is what deselects
     finishBoxSelect()
+    const [first] = selected
+    tileEls.get(first)?.focus({ preventScroll: true })
   }
 
   function cancelBoxSelect(): void {
@@ -372,10 +414,13 @@ export function createBoard(
       render()
       return
     }
+    // Letters only count while the board has focus, so that speech input or a
+    // stray key elsewhere on the page can't move tiles (WCAG 2.1.4).
+    if (e.key.length === 1 && !stage.contains(e.target as Node)) return
     const dir = KEY_DIRS[e.key.length === 1 ? e.key.toLowerCase() : e.key]
     if (dir && selected.size > 0 && !isSolved(current())) {
       e.preventDefault() // stop arrow keys from scrolling the page
-      play(selected, dir)
+      move(dir)
     }
   }
 
@@ -391,7 +436,7 @@ export function createBoard(
     },
     { signal },
   )
-  // On window, because a clicked button doesn't take focus in every browser.
+  // On window, so the arrow keys and undo also work from the buttons below the board.
   window.addEventListener('keydown', onKeyDown, { signal })
 
   // Cell size depends on the stage size, so redraw (without animating) on resize.
@@ -400,6 +445,7 @@ export function createBoard(
   render(false)
 
   return {
+    move,
     undo,
     restart,
     destroy() {

@@ -2,9 +2,15 @@ import { addDays, dayValue, MIN_DAY, parseDay } from '../date'
 
 type Props = { date: Date; today: Date; onChange: (date: Date) => void }
 
-/** Buttons to step between days, and a date field to jump to any day up to today. */
+/**
+ * Buttons to step between days, and a date field to jump to any day up to today.
+ *
+ * Unavailable buttons use aria-disabled and stay on the page: hiding or
+ * disabling the button someone just pressed would lose their keyboard focus.
+ */
 export function DayPicker({ date, today, onChange }: Props) {
   const isToday = dayValue(date) === dayValue(today)
+  const isFirst = dayValue(date) === MIN_DAY
 
   return (
     <>
@@ -12,24 +18,27 @@ export function DayPicker({ date, today, onChange }: Props) {
         <button
           type="button"
           className="button button-secondary"
-          onClick={() => onChange(addDays(date, -1))}
-          disabled={dayValue(date) === MIN_DAY}
+          onClick={() => !isFirst && onChange(addDays(date, -1))}
+          aria-disabled={isFirst}
         >
           Previous day
         </button>
         <button
           type="button"
           className="button button-secondary"
-          onClick={() => onChange(addDays(date, 1))}
-          disabled={isToday}
+          onClick={() => !isToday && onChange(addDays(date, 1))}
+          aria-disabled={isToday}
         >
           Next day
         </button>
-        {!isToday && (
-          <button type="button" className="button" onClick={() => onChange(today)}>
-            Back to today
-          </button>
-        )}
+        <button
+          type="button"
+          className="button"
+          onClick={() => !isToday && onChange(today)}
+          aria-disabled={isToday}
+        >
+          Back to today
+        </button>
       </div>
       <label className="day-picker">
         Jump to day

@@ -1,7 +1,11 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": ["react", "typescript", "oxc", "jsx-a11y"],
   "rules": {
+    // No native element does these jobs: canvas art, button groups, live regions.
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // The only audio is people saying "13", which the text beside it gives.
+    "jsx-a11y/media-has-caption": "off",
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
   }

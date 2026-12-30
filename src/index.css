@@ -123,6 +123,17 @@ main:focus {
   padding-inline: clamp(1rem, 4vw, 2rem);
 }
 
+/* Read out by screen readers but not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Skip link: visible when focused */
 .skip-link {
   position: absolute;
@@ -245,6 +256,7 @@ main {
   border: 2px solid var(--accent);
   background: var(--accent);
   color: var(--on-accent);
+  font: inherit; /* browsers give <button> a small, fixed font size */
   font-weight: 600;
   text-decoration: none;
 }
@@ -328,12 +340,17 @@ main {
   font: inherit;
   font-weight: normal;
   min-height: 44px;
+  max-width: 100%; /* file inputs are wider than a phone screen by default */
   padding: 0 0.75rem;
   color: var(--text);
   background: var(--surface);
   border: 2px solid var(--border);
   border-radius: var(--radius);
 }
+audio {
+  max-width: 100%;
+}
+
 /* Generative art */
 .art-figure {
   margin: 1.5rem 0;
@@ -353,7 +370,9 @@ main {
   display: block;
   color: var(--muted);
 }
-.button:disabled {
+/* Buttons use aria-disabled, which keeps keyboard focus, rather than disabled. */
+.button[aria-disabled='true'] {
+  background: transparent;
   cursor: not-allowed;
   border-style: dashed;
   color: var(--muted);
@@ -500,6 +519,13 @@ main {
 .magnet-status {
   min-height: 3.2em; /* two lines, so the buttons don't jump as it changes */
   margin: 0;
+}
+.magnet-dirs {
+  display: flex; /* one item in .actions, so the four arrows stay together */
+  gap: 0.25rem;
+}
+.magnet-dirs .button {
+  padding: 0;
 }
 .magnet-moves {
   display: flex; /* one item in .actions, so the two counts wrap together */

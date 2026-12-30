@@ -26,7 +26,7 @@ export interface Tile {
 export type State = readonly Tile[]
 
 export type Dir = 'up' | 'down' | 'left' | 'right'
-const ALL_DIRS: readonly Dir[] = ['up', 'down', 'left', 'right']
+export const ALL_DIRS: readonly Dir[] = ['up', 'down', 'left', 'right']
 
 const COLOR_COUNT = 4
 const TILES_PER_COLOR = 4
