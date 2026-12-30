@@ -7,11 +7,6 @@ const PROJECTS = [
     description:
       'Record yourself with your microphone and hear it reshaped to sound as close as possible to Anthony Hudson saying "13".',
   },
-  {
-    to: '/art',
-    name: 'Generative art',
-    description: 'A new piece of art and a soundtrack, generated for every day.',
-  },
 ]
 
 export function Projects() {
