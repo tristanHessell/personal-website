@@ -46,8 +46,8 @@ export function Art() {
         </h2>
         <p>
           Every date produces its own seed, which shapes the colours, the styles
-          and every detail of the pieces below. Pick any day, past or future: a
-          birthday, an anniversary, next Tuesday. Everyone sees the same thing
+          and every detail of the pieces below. Pick today or any day before it:
+          a birthday, an anniversary, last Tuesday. Everyone sees the same thing
           for the same date.
         </p>
         <DayPicker date={date} today={today} onChange={setDate} />

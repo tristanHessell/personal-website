@@ -64,7 +64,7 @@ export function MagnetTiles() {
         </h2>
         <p>
           The date sets where the tiles start, so everyone gets the same board
-          for the same day. Pick any day to play its board.
+          for the same day. Pick today or any earlier day to play its board.
         </p>
         <DayPicker date={date} today={today} onChange={setDate} />
         <div ref={stageRef} className="magnet-stage" role="group" aria-label="Board" />
