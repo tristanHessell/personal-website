@@ -1,8 +1,8 @@
-import { addDays, dayValue, MAX_DAY, MIN_DAY, parseDay } from '../date'
+import { addDays, dayValue, MIN_DAY, parseDay } from '../date'
 
 type Props = { date: Date; today: Date; onChange: (date: Date) => void }
 
-/** Buttons to step between days, and a date field to jump to any day. */
+/** Buttons to step between days, and a date field to jump to any day up to today. */
 export function DayPicker({ date, today, onChange }: Props) {
   const isToday = dayValue(date) === dayValue(today)
 
@@ -21,7 +21,7 @@ export function DayPicker({ date, today, onChange }: Props) {
           type="button"
           className="button button-secondary"
           onClick={() => onChange(addDays(date, 1))}
-          disabled={dayValue(date) === MAX_DAY}
+          disabled={isToday}
         >
           Next day
         </button>
@@ -36,7 +36,7 @@ export function DayPicker({ date, today, onChange }: Props) {
         <input
           type="date"
           min={MIN_DAY}
-          max={MAX_DAY}
+          max={dayValue(today)}
           value={dayValue(date)}
           onChange={(e) => {
             // Empty while the date is incomplete; invalid if typed out of range.
