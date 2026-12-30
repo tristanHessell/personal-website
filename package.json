@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
+    "test": "playwright test",
     "prepare": "husky"
   },
   "dependencies": {
@@ -15,8 +16,10 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
+    "@playwright/test": "1.63.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

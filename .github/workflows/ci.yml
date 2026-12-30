@@ -29,6 +29,9 @@ jobs:
       - name: Build
         if: hashFiles('package-lock.json') != ''
         run: npm run build --if-present
+      - name: Install test browser
+        if: hashFiles('package-lock.json') != ''
+        run: npx playwright install --with-deps chromium
       - name: Test
         if: hashFiles('package-lock.json') != ''
         run: npm test --if-present

@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { DayPicker } from '../components/DayPicker'
 import { dayValue } from '../date'
 import { createBoard, type Board, type BoardStatus } from '../puzzles/magnet-tiles/board'
-import { dailyStart } from '../puzzles/magnet-tiles/game'
+import { ALL_DIRS, dailyStart, type Dir } from '../puzzles/magnet-tiles/game'
 import { bestMoves, saveMoves } from '../puzzles/magnet-tiles/results'
+
+const ARROWS: Record<Dir, string> = { up: '↑', down: '↓', left: '←', right: '→' }
 
 const fmt = new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' })
 
@@ -12,9 +14,9 @@ function statusText({ moves, selected, solved }: BoardStatus, isToday: boolean):
     const next = isToday ? 'Come back tomorrow or pick another day' : 'Pick another day'
     return `Solved in ${moves} ${moves === 1 ? 'move' : 'moves'}. ${next} for a new board.`
   }
-  if (selected === 1) return 'Use the arrow keys to move the selected tile, or click a neighbour to add it.'
+  if (selected === 1) return 'Use the arrow buttons or keys to move the selected tile, or click a neighbour to add it.'
   if (selected > 1)
-    return `Drag any of the ${selected} selected tiles, or use the arrow keys, to move them together.`
+    return `Drag any of the ${selected} selected tiles, or use the arrow buttons or keys, to move them together.`
   return 'Drag a tile to an empty spot beside it. Every tile must keep touching the group.'
 }
 
@@ -23,7 +25,13 @@ export function MagnetTiles() {
   const [date, setDate] = useState(today)
   const day = dayValue(date)
   const isToday = day === dayValue(today)
-  const [status, setStatus] = useState<BoardStatus>({ moves: 0, selected: 0, solved: false })
+  const [status, setStatus] = useState<BoardStatus>({
+    moves: 0,
+    selected: 0,
+    solved: false,
+    legal: [],
+    news: '',
+  })
   const best = bestMoves(day)
   const stageRef = useRef<HTMLDivElement>(null)
   const boardRef = useRef<Board | null>(null)
@@ -51,6 +59,7 @@ export function MagnetTiles() {
       <section aria-labelledby="magnet-day">
         <h2 id="magnet-day" aria-live="polite">
           {fmt.format(date)}
+          {/* The space keeps screen readers from running the two together. */}{' '}
           {isToday && <span className="day-badge">Today</span>}
         </h2>
         <p>
@@ -62,12 +71,30 @@ export function MagnetTiles() {
         <p className="magnet-status" role="status">
           {statusText(status, isToday)}
         </p>
+        <p className="visually-hidden" role="status">
+          {status.news}
+        </p>
         <div className="actions">
+          {/* A way to move tiles without dragging or a keyboard (WCAG 2.5.7). */}
+          <div className="magnet-dirs" role="group" aria-label="Move selected tiles">
+            {ALL_DIRS.map((dir) => (
+              <button
+                key={dir}
+                type="button"
+                className="button button-secondary"
+                aria-label={`Move ${dir}`}
+                onClick={() => boardRef.current?.move(dir)}
+                aria-disabled={!status.legal.includes(dir)}
+              >
+                {ARROWS[dir]}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             className="button button-secondary"
             onClick={() => boardRef.current?.undo()}
-            disabled={status.moves === 0}
+            aria-disabled={status.moves === 0}
           >
             Undo
           </button>
@@ -75,7 +102,7 @@ export function MagnetTiles() {
             type="button"
             className="button button-secondary"
             onClick={() => boardRef.current?.restart()}
-            disabled={status.moves === 0}
+            aria-disabled={status.moves === 0}
           >
             Restart
           </button>
@@ -98,6 +125,7 @@ export function MagnetTiles() {
             To move several tiles together, click neighbouring tiles to select
             them, or drag a box around them from an empty part of the board.
           </li>
+          <li>To move without dragging, select tiles and press the arrow buttons.</li>
           <li>
             With a keyboard, Tab to a tile and press Space to select it, then use
             the arrow keys or WASD. Escape deselects and Ctrl or Cmd+Z undoes.

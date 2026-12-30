@@ -41,6 +41,7 @@ export function Art() {
       <section aria-labelledby="day-title" className="day-bar">
         <h2 id="day-title" aria-live="polite">
           {fmt.format(date)}
+          {/* The space keeps screen readers from running the two together. */}{' '}
           {isToday && <span className="day-badge">Today</span>}
         </h2>
         <p>

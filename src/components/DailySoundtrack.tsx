@@ -32,7 +32,7 @@ export function DailySoundtrack({ date }: { date: Date }) {
         <span className="art-desc">{track.description}</span>
       </p>
       <div className="actions">
-        <button type="button" className="button" onClick={toggle} aria-pressed={playing}>
+        <button type="button" className="button" onClick={toggle}>
           {playing ? 'Pause soundtrack' : 'Play soundtrack'}
         </button>
         <label className="volume">

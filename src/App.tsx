@@ -8,23 +8,27 @@ import { Projects } from './pages/Projects'
 import { Puzzles } from './pages/Puzzles'
 import { Thirteen } from './pages/Thirteen'
 import { Router, useRouter } from './router'
+import { ROUTES, type Path } from './routes'
 
-const ROUTES: Record<string, { title: string; Page: () => React.JSX.Element }> = {
-  '/': { title: 'Home', Page: Home },
-  '/about': { title: 'About', Page: About },
-  '/art': { title: 'Generative art', Page: Art },
-  '/projects': { title: 'Projects', Page: Projects },
-  '/projects/13': { title: '13', Page: Thirteen },
-  '/puzzles': { title: 'Puzzles', Page: Puzzles },
-  '/puzzles/magnet-tiles': { title: 'Magnet tiles', Page: MagnetTiles },
+const PAGES: Record<Path, () => React.JSX.Element> = {
+  '/': Home,
+  '/about': About,
+  '/art': Art,
+  '/projects': Projects,
+  '/projects/13': Thirteen,
+  '/puzzles': Puzzles,
+  '/puzzles/magnet-tiles': MagnetTiles,
 }
+
+const isPath = (path: string): path is Path => Object.hasOwn(ROUTES, path)
 
 function Routes() {
   const { path } = useRouter()
-  const route = ROUTES[path] ?? { title: 'Page not found', Page: NotFound }
+  const known = isPath(path)
+  const Page = known ? PAGES[path] : NotFound
   return (
-    <Layout title={route.title}>
-      <route.Page />
+    <Layout title={known ? ROUTES[path] : 'Page not found'}>
+      <Page />
     </Layout>
   )
 }
