@@ -39,6 +39,12 @@ export function Projects() {
           </li>
         ))}
       </ul>
+
+      <h2>Have a project in mind?</h2>
+      <p>
+        If you have a project or an idea you'd like me to work on,{' '}
+        <Link to="/about">send me a message</Link>.
+      </p>
     </article>
   )
 }
