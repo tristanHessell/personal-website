@@ -21,6 +21,13 @@ test('changing page updates the title and moves focus to the new content', async
   await expect(page.getByRole('link', { name: 'About', exact: true })).toHaveAttribute('aria-current', 'page')
 })
 
+test('the projects page links to the contact details on the about page', async ({ page }) => {
+  await page.goto('./projects')
+  await page.getByRole('link', { name: 'send me a message' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'About me' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Get in touch' })).toBeVisible()
+})
+
 test('showing the email address moves focus to it', async ({ page }) => {
   await page.goto('./about')
   await page.getByRole('button', { name: 'Show email address' }).press('Enter')
