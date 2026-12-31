@@ -13,6 +13,12 @@ const PROJECTS: Project[] = [
       'Record yourself with your microphone and hear it reshaped to sound as close as possible to Anthony Hudson saying "13".',
   },
   {
+    href: 'https://tristanhessell.github.io/star-trek-aliens/',
+    name: 'Star Trek Aliens',
+    description:
+      'Interactive charts of which alien species appear in which Star Trek series, seasons and episodes, and which appear together.',
+  },
+  {
     href: 'https://www.hessellmakes.com.au',
     name: 'HessellMakes',
     description:
