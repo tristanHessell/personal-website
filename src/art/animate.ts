@@ -5,8 +5,13 @@
 import { dayNumber, hash, makePalette, mulberry32, pick, pieceNumber, type Palette, type Rand } from './generate'
 
 type Ctx = CanvasRenderingContext2D
-type Scene = { step: (t: number) => void; what: string }
-type Motion = { name: string; init: (ctx: Ctx, s: number, r: Rand, p: Palette) => Scene }
+type Scene = {
+  step: (t: number) => void
+  what: string
+  /** True if each frame depends only on `t`, not on the frames before it. */
+  stateless?: boolean
+}
+export type Motion = { name: string; init: (ctx: Ctx, s: number, r: Rand, p: Palette) => Scene }
 
 function clear(ctx: Ctx, s: number, p: Palette) {
   ctx.fillStyle = p.bg
@@ -167,15 +172,28 @@ export type Animation = {
   description: string
   /** Draws the frame for time `t` (milliseconds since the animation started). */
   step: (t: number) => void
+  /** True if any frame can be drawn without drawing the ones before it. */
+  stateless: boolean
 }
 
 /** Prepares the animation for `date` on `canvas`. Call `step` once per frame. */
 export function createAnimation(canvas: HTMLCanvasElement, date: Date, theme: 'light' | 'dark'): Animation {
-  const day = dayNumber(date)
   // A different salt from the still piece, so the two aren't correlated.
-  const rand = mulberry32(hash(day ^ 0x5bd1e995))
+  return buildAnimation(canvas, date, theme, 0x5bd1e995, MOTIONS)
+}
+
+/** Picks one of `motions` and its palette from the date and `salt`, and sets it up on `canvas`. */
+export function buildAnimation(
+  canvas: HTMLCanvasElement,
+  date: Date,
+  theme: 'light' | 'dark',
+  salt: number,
+  motions: Motion[],
+): Animation {
+  const day = dayNumber(date)
+  const rand = mulberry32(hash(day ^ salt))
   const palette = makePalette(rand, theme)
-  const motion = pick(rand, MOTIONS)
+  const motion = pick(rand, motions)
 
   const size = canvas.clientWidth || 600
   const dpr = window.devicePixelRatio || 1
@@ -194,5 +212,6 @@ export function createAnimation(canvas: HTMLCanvasElement, date: Date, theme: 'l
     title: motion.name,
     description: `${scene.what}, using ${article} ${palette.name} colour palette.`,
     step: scene.step,
+    stateless: scene.stateless ?? false,
   }
 }
