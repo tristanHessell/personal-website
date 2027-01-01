@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createAnimation } from '../art/animate'
 import { pieceLabel, render, type Piece } from '../art/generate'
 import { createAnimation3D } from '../art/solid'
+import { BrowserOnly } from '../components/BrowserOnly'
 import { DailyAnimation } from '../components/DailyAnimation'
 import { DailySoundtrack } from '../components/DailySoundtrack'
 import { DayPicker } from '../components/DayPicker'
@@ -47,52 +48,65 @@ export function Art() {
 
       <section aria-labelledby="day-title" className="day-bar">
         <h2 id="day-title" aria-live="polite">
-          {fmt.format(date)}
-          {/* The space keeps screen readers from running the two together. */}{' '}
-          {isToday && <span className="day-badge">Today</span>}
+          <BrowserOnly fallback="Today's pieces">
+            {fmt.format(date)}
+            {/* The space keeps screen readers from running the two together. */}{' '}
+            {isToday && <span className="day-badge">Today</span>}
+          </BrowserOnly>
         </h2>
         <p>
           Every date produces its own seed, which shapes the colours, the styles
           and every detail of the pieces below. Pick today or any day before it:
           a birthday, an anniversary, last Tuesday.
         </p>
-        <DayPicker date={date} today={today} onChange={setDate} />
+        <BrowserOnly>
+          <DayPicker date={date} today={today} onChange={setDate} />
+        </BrowserOnly>
       </section>
 
-      <div className="art-grid">
-        <section aria-labelledby="still-title">
-          <h3 id="still-title">Still of the day</h3>
-          <figure className="art-figure">
-            <canvas
-              ref={canvasRef}
-              className="art-canvas"
-              role="img"
-              aria-label={`${info.title}: ${info.description}`}
-            />
-            <figcaption aria-live="polite">
-              <strong>
-                {pieceLabel(info)}
-              </strong>
-              <span className="art-desc">{info.description}</span>
-            </figcaption>
-          </figure>
-        </section>
+      <BrowserOnly
+        fallback={
+          <p>
+            Each day has a still, an animation, a 3D animation and a soundtrack.
+            They are made in your browser, so they need JavaScript.
+          </p>
+        }
+      >
+        <div className="art-grid">
+          <section aria-labelledby="still-title">
+            <h3 id="still-title">Still of the day</h3>
+            <figure className="art-figure">
+              <canvas
+                ref={canvasRef}
+                className="art-canvas"
+                role="img"
+                aria-label={`${info.title}: ${info.description}`}
+              />
+              <figcaption aria-live="polite">
+                <strong>
+                  {pieceLabel(info)}
+                </strong>
+                <span className="art-desc">{info.description}</span>
+              </figcaption>
+            </figure>
+          </section>
 
-        <section aria-labelledby="anim-title">
-          <h3 id="anim-title">Animation of the day</h3>
-          <DailyAnimation date={date} theme={theme} create={createAnimation} kind="animation" />
-        </section>
+          <section aria-labelledby="anim-title">
+            <h3 id="anim-title">Animation of the day</h3>
+            <DailyAnimation date={date} theme={theme} create={createAnimation} kind="animation" />
+          </section>
 
-        <section aria-labelledby="anim3d-title">
-          <h3 id="anim3d-title">3D animation of the day</h3>
-          <DailyAnimation date={date} theme={theme} create={createAnimation3D} kind="3D animation" />
-        </section>
+          <section aria-labelledby="anim3d-title">
+            <h3 id="anim3d-title">3D animation of the day</h3>
+            <DailyAnimation date={date} theme={theme} create={createAnimation3D} kind="3D animation" />
+          </section>
 
-        <section aria-labelledby="sound-title">
-          <h3 id="sound-title">Soundtrack of the day</h3>
-          <DailySoundtrack date={date} />
-        </section>
-      </div>
+          <section aria-labelledby="sound-title">
+            <h3 id="sound-title">Soundtrack of the day</h3>
+            <DailySoundtrack date={date} />
+          </section>
+        </div>
+      </BrowserOnly>
     </>
   )
 }
