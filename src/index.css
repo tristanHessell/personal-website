@@ -448,6 +448,11 @@ audio {
 .project-list h2 {
   margin-bottom: 0.25rem;
 }
+.new-tab-icon {
+  width: 0.75em;
+  height: 0.75em;
+  margin-inline-start: 0.3em;
+}
 
 /* Magnet tiles puzzle. --cell is set from JS and drives every tile size. */
 .magnet-stage {
