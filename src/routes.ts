@@ -7,12 +7,12 @@ export const ROUTES = {
   '/': {
     title: 'Home',
     description:
-      'Tristan Hessell is a software developer who builds fast, robust and accessible things for the web.',
+      'Tristan Hessell is a software engineer who builds fast, robust and accessible things for the web.',
   },
   '/about': {
     title: 'About',
     description:
-      'About Tristan Hessell, a software developer working in TypeScript and React: what I do, how I work and how to get in touch.',
+      'About Tristan Hessell, a software engineer working in TypeScript and React: what I do, how I work and how to get in touch.',
   },
   '/art': {
     title: 'Generative art',
@@ -25,7 +25,7 @@ export const ROUTES = {
       "Small things Tristan Hessell has built for fun, including a voice changer and charts of Star Trek's alien species.",
   },
   '/projects/13': {
-    title: '13',
+    title: '13: say it like Anthony Hudson',
     description:
       'Say "thirteen" into your microphone and hear it reshaped to sound like Anthony Hudson shouting "13". Runs entirely in your browser.',
   },
