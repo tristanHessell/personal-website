@@ -75,6 +75,8 @@ input { color: var(--text); background: var(--surface); border: 2px solid var(--
 
 Each variable holds both values, as `light-dark(light, dark)`. The browser picks one from `color-scheme`, which follows the visitor's system until they use the theme switch. That sets `data-theme` on `<html>` and saves the choice as `theme` in `localStorage`. Both sites have the same address, so a choice saved on one applies to the other.
 
+Changing theme fades the page from one to the other, unless the visitor prefers reduced motion.
+
 ## Colours outside the themes
 
 These stay the same in both themes, or have their own rules:
@@ -86,7 +88,7 @@ These stay the same in both themes, or have their own rules:
 
 ## Changing or adding a colour
 
-1. Edit the variable in `src/index.css`, giving both a light and a dark value.
+1. Edit the variable in `src/index.css`, giving both a light and a dark value. A new one also needs an `@property` rule and a place in the `transition-property` list there, so it fades with the rest.
 2. Check it against the contrast limits above. `npm test` checks the text on every page in both themes, but not edges or focus outlines.
 3. Update the tables here, and the values at the top of `colours.svg`.
 4. For a colour the resume also uses, make the same change there.

@@ -2,6 +2,53 @@
  * The colours are described in docs/colours.md. Text pairs meet WCAG 2.2 AAA
  * contrast (≥ 7:1), and controls and focus outlines are ≥ 3:1, in both themes.
  */
+/* Registered as colours so they can fade when the theme changes. */
+@property --bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f6f8fc;
+}
+@property --text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #141b2b;
+}
+@property --muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #4a5469;
+}
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1f47b8;
+}
+@property --rule {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #c6cedf;
+}
+@property --control {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #6c7890;
+}
+@property --on-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --surface {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --accent-hover {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #16348a;
+}
+
 :root {
   /* light-dark() follows color-scheme, so a theme is a single property switch. */
   color-scheme: light dark;
@@ -22,12 +69,35 @@
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --measure: 70ch;
   --radius: 0.5rem;
+  --theme-fade: 0s;
 }
 :root[data-theme='light'] {
   color-scheme: light;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
+}
+
+/* The view transition in src/theme.ts cross-fades only the daily art. The rest of
+   the page is left out because anything in a view transition can't be clicked. */
+:root {
+  view-transition-name: none;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--theme-fade);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --theme-fade: 0.4s;
+    transition: var(--theme-fade) ease;
+    transition-property:
+      --bg, --text, --muted, --accent, --rule, --control, --on-accent, --surface, --accent-hover;
+  }
 }
 
 *,

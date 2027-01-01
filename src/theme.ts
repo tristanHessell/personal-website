@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 export type Theme = 'light' | 'dark'
 const query = '(prefers-color-scheme: dark)'
@@ -43,7 +44,13 @@ export function useTheme() {
     } catch {
       /* storage unavailable: theme still applies for this visit */
     }
-    setSaved(next)
+    // index.css fades the colours. The view transition is for the daily art, which
+    // is redrawn rather than restyled, so needs cross-fading as an image.
+    if (document.startViewTransition) {
+      document.startViewTransition(() => flushSync(() => setSaved(next)))
+    } else {
+      setSaved(next)
+    }
   }, [theme])
 
   return { theme, toggle }

@@ -74,6 +74,7 @@ export function DailyAnimation({
         <canvas
           ref={canvasRef}
           className="art-canvas"
+          style={{ viewTransitionName: `art-${kind.replaceAll(' ', '-')}` }}
           role="img"
           aria-label={`${kind.charAt(0).toUpperCase()}${kind.slice(1)}, ${info.title}: ${info.description}`}
         />
