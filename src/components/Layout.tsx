@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { updateHead } from '../head'
 import { Link, useRouter } from '../router'
+import { Face } from './Face'
 import { ThemeToggle } from './ThemeToggle'
 
 const YEAR = new Date().getFullYear()
@@ -38,6 +39,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="site-header">
         <div className="container header-inner">
           <Link to="/" className="site-name">
+            <Face className="site-icon" />
             Tristan Hessell
           </Link>
           <nav aria-label="Main">

@@ -1,5 +1,7 @@
+import { Face } from './Face'
+
 // Add a photo as src/assets/portrait.jpg (or .jpeg, .png, .webp) and it is used
-// everywhere a portrait appears. Until then, visitors see initials.
+// everywhere a portrait appears. Until then, visitors see the site's icon.
 const [photo] = Object.values(
   import.meta.glob<string>('../assets/portrait.{jpg,jpeg,png,webp}', {
     eager: true,
@@ -17,8 +19,6 @@ export function Portrait() {
       height="320"
     />
   ) : (
-    <div className="portrait portrait-initials" aria-hidden="true">
-      TH
-    </div>
+    <Face className="portrait" />
   )
 }

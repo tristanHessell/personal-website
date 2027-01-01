@@ -13,7 +13,11 @@ npm run dev
 
 ## Portrait
 
-The Home and About pages show `src/assets/portrait.jpg` (`.jpeg`, `.png` and `.webp` also work), cropped to a circle around its centre. Use a square photo of about 800px, with location metadata removed. Without one, the pages show initials.
+The Home and About pages show `src/assets/portrait.jpg` (`.jpeg`, `.png` and `.webp` also work), cropped to a circle around its centre. Use a square photo of about 800px, with location metadata removed. Without one, the pages show the site's icon.
+
+## Icon
+
+The icon is drawn in two places, which should match: `public/favicon.svg`, and `src/components/Face.tsx` for the version whose eyes follow the pointer and blink. It is also in the link preview image, `public/preview.png`.
 
 ## Tests
 
@@ -26,6 +30,7 @@ These run in CI on every pull request, against the production build:
 
 - `tests/a11y.spec.ts` checks every page in `src/routes.ts` with [axe](https://github.com/dequelabs/axe-core) (WCAG 2.2 A to AAA) in both themes, and at 320px wide.
 - `tests/keyboard.spec.ts` checks what axe can't: keyboard focus, announcements and ways to operate the controls.
+- `tests/face.spec.ts` checks that the icon's eyes follow the pointer, and stay still when they should.
 - `tests/seo.spec.ts` checks that every page is served with its own content and metadata without JavaScript, and is in the sitemap. It also covers `robots.txt` and the redirects from the old addresses.
 
 `npm run lint` also applies the `jsx-a11y` rules. None of this replaces trying new features with a keyboard and a screen reader.
