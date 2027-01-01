@@ -10,6 +10,8 @@ type Scene = {
   what: string
   /** True if each frame depends only on `t`, not on the frames before it. */
   stateless?: boolean
+  /** Moves the scene on to time `t` without drawing it, for scenes that redraw everything each frame. */
+  advance?: (t: number) => void
 }
 export type Motion = { name: string; init: (ctx: Ctx, s: number, r: Rand, p: Palette) => Scene }
 
@@ -33,22 +35,30 @@ const MOTIONS: Motion[] = [
         return { pts: [[x, y]] as number[][], c: pick(r, p.colors) }
       }
       const ps = Array.from({ length: 400 }, spawn)
+      /** Moves particle `i`, replacing it if it left the canvas, and returns the one that moved. */
+      const move = (i: number, t: number) => {
+        const q = ps[i]
+        const [x, y] = q.pts[q.pts.length - 1]
+        const a =
+          (Math.sin((x / s) * f1 * Math.PI + off + t * 0.0002) + Math.cos((y / s) * f2 * Math.PI)) * Math.PI
+        const nx = x + Math.cos(a) * speed
+        const ny = y + Math.sin(a) * speed
+        q.pts.push([nx, ny])
+        if (q.pts.length > TRAIL) q.pts.shift()
+        if (nx < 0 || nx > s || ny < 0 || ny > s) ps[i] = spawn()
+        return q
+      }
       return {
         what: `${ps.length} particles drifting along invisible, slowly shifting currents, leaving short trails`,
+        advance(t) {
+          for (let i = 0; i < ps.length; i++) move(i, t)
+        },
         step(t) {
           clear(ctx, s, p)
           ctx.lineWidth = 1.5
           ctx.globalAlpha = 0.8
           for (let i = 0; i < ps.length; i++) {
-            const q = ps[i]
-            const [x, y] = q.pts[q.pts.length - 1]
-            const a =
-              (Math.sin((x / s) * f1 * Math.PI + off + t * 0.0002) + Math.cos((y / s) * f2 * Math.PI)) * Math.PI
-            const nx = x + Math.cos(a) * speed
-            const ny = y + Math.sin(a) * speed
-            q.pts.push([nx, ny])
-            if (q.pts.length > TRAIL) q.pts.shift()
-            if (nx < 0 || nx > s || ny < 0 || ny > s) ps[i] = spawn()
+            const q = move(i, t)
             ctx.strokeStyle = q.c
             ctx.beginPath()
             q.pts.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py)))
@@ -73,6 +83,7 @@ const MOTIONS: Motion[] = [
       }))
       return {
         what: `${n} glowing bodies circling a common centre at different speeds, tracing rings of light`,
+        stateless: true,
         step(t) {
           clear(ctx, s, p)
           const pos = (b: (typeof bodies)[number], tt: number) => {
@@ -112,6 +123,7 @@ const MOTIONS: Motion[] = [
       const cols = Array.from({ length: lines }, () => pick(r, p.colors))
       return {
         what: `${lines} stacked lines rising and falling like gently rolling waves`,
+        stateless: true,
         step(t) {
           clear(ctx, s, p)
           ctx.lineWidth = 2
@@ -174,6 +186,8 @@ export type Animation = {
   step: (t: number) => void
   /** True if any frame can be drawn without drawing the ones before it. */
   stateless: boolean
+  /** Moves on to time `t` without drawing, if the animation can. Much cheaper than `step`. */
+  advance?: (t: number) => void
 }
 
 /** Prepares the animation for `date` on `canvas`. Call `step` once per frame. */
@@ -213,5 +227,6 @@ export function buildAnimation(
     description: `${scene.what}, using ${article} ${palette.name} colour palette.`,
     step: scene.step,
     stateless: scene.stateless ?? false,
+    advance: scene.advance,
   }
 }
