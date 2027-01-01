@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { createAnimation } from '../art/animate'
 import { pieceLabel, render, type Piece } from '../art/generate'
+import { createAnimation3D } from '../art/solid'
 import { BrowserOnly } from '../components/BrowserOnly'
 import { DailyAnimation } from '../components/DailyAnimation'
 import { DailySoundtrack } from '../components/DailySoundtrack'
@@ -39,7 +41,7 @@ export function Art() {
         </p>
         <p>
           These works are an exploration of what can be done with randomness and
-          produced with the strong guidance of AI. Static, Motion and Sound. Any
+          produced with the strong guidance of AI. Static, Motion, 3D and Sound. Any
           evocation of feeling or thoughts is unintentional.
         </p>
       </section>
@@ -65,8 +67,8 @@ export function Art() {
       <BrowserOnly
         fallback={
           <p>
-            Each day has a still, an animation and a soundtrack. They are made
-            in your browser, so they need JavaScript.
+            Each day has a still, an animation, a 3D animation and a soundtrack.
+            They are made in your browser, so they need JavaScript.
           </p>
         }
       >
@@ -91,14 +93,19 @@ export function Art() {
 
           <section aria-labelledby="anim-title">
             <h3 id="anim-title">Animation of the day</h3>
-            <DailyAnimation date={date} theme={theme} />
+            <DailyAnimation date={date} theme={theme} create={createAnimation} kind="animation" />
+          </section>
+
+          <section aria-labelledby="anim3d-title">
+            <h3 id="anim3d-title">3D animation of the day</h3>
+            <DailyAnimation date={date} theme={theme} create={createAnimation3D} kind="3D animation" />
+          </section>
+
+          <section aria-labelledby="sound-title">
+            <h3 id="sound-title">Soundtrack of the day</h3>
+            <DailySoundtrack date={date} />
           </section>
         </div>
-
-        <section aria-labelledby="sound-title" className="prose">
-          <h3 id="sound-title">Soundtrack of the day</h3>
-          <DailySoundtrack date={date} />
-        </section>
       </BrowserOnly>
     </>
   )

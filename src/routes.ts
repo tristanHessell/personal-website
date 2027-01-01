@@ -17,7 +17,7 @@ export const ROUTES = {
   '/art': {
     title: 'Generative art',
     description:
-      'Art made by code: a new generative still, animation and soundtrack for every day, each grown from the date.',
+      'Art made by code: a new generative still, animation, 3D animation and soundtrack for every day, each grown from the date.',
   },
   '/projects': {
     title: 'Projects',

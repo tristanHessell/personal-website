@@ -51,10 +51,36 @@ test('the soundtrack button says what it does without a second, conflicting stat
   await expect(pause).not.toHaveAttribute('aria-pressed')
 })
 
-test('the animation starts paused when reduced motion is preferred', async ({ page }) => {
+test('the animations start paused when reduced motion is preferred', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./art')
   await expect(page.getByRole('button', { name: 'Play animation' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Play 3D animation' })).toBeVisible()
+})
+
+test('the 3D animation is the same for everyone on a day, and can be paused', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'))
+  const canvas = page.getByRole('img', { name: /^3D animation, / })
+  const look = async () => ({
+    name: await canvas.getAttribute('aria-label'),
+    pixels: await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL()),
+  })
+  await page.goto('./art')
+  const first = await look()
+  await page.reload()
+  expect(await look()).toEqual(first)
+
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect.poll(async () => (await look()).pixels).not.toBe(first.pixels)
+
+  const paused = await look()
+  await page.getByRole('button', { name: 'Play 3D animation' }).click()
+  await expect.poll(async () => (await look()).pixels).not.toBe(paused.pixels)
+  await page.getByRole('button', { name: 'Pause 3D animation' }).click()
+  const stopped = await look()
+  await page.waitForTimeout(200)
+  expect(await look()).toEqual(stopped)
 })
 
 test('button text grows with the browser font size setting', async ({ page }) => {
