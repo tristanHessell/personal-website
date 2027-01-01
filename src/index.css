@@ -163,6 +163,9 @@ main:focus {
   padding-block: 0.75rem;
 }
 .site-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
   font-weight: 700;
   font-size: 1.25rem;
   color: var(--text);
@@ -257,13 +260,21 @@ main {
 .prose .portrait {
   width: clamp(9rem, 22vw, 13rem);
 }
-.portrait-initials {
-  display: grid;
-  place-items: center;
-  font-size: 4rem;
-  font-weight: 700;
-  color: var(--on-accent);
-  background: var(--accent);
+
+/* The site's icon. Same colours as the favicon, in both themes. */
+.face {
+  fill: #121418;
+  background: #9ecbff;
+}
+.face-eyes circle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.site-icon {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 19%;
 }
 .eyebrow {
   color: var(--muted);
@@ -347,6 +358,9 @@ main {
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+  }
+  .face-eyes {
+    transition: transform 0.12s ease-out;
   }
 }
 
