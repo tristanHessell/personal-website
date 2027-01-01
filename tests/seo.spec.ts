@@ -6,7 +6,7 @@ import { ROUTES } from '../src/routes.ts'
 const SITE = 'https://tristanhessell.github.io'
 
 const fullTitle = (path: string, title: string) =>
-  path === '/' ? 'Tristan Hessell – Software developer' : `${title} – Tristan Hessell`
+  `Tristan Hessell – ${path === '/' ? 'Software Engineer' : title}`
 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false })

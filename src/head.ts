@@ -2,14 +2,14 @@ import { GITHUB_URL, LINKEDIN_URL } from './contact'
 import { isPath, ROUTES } from './routes'
 
 const NAME = 'Tristan Hessell'
-const JOB_TITLE = 'Software developer'
+const JOB_TITLE = 'Software Engineer'
 const SITE_URL = `https://tristanhessell.github.io${import.meta.env.BASE_URL.replace(/\/$/, '')}`
 
 export const pageUrl = (path: string) => SITE_URL + path
 
 export function pageTitle(path: string): string {
   if (path === '/') return `${NAME} – ${JOB_TITLE}`
-  return `${isPath(path) ? ROUTES[path].title : 'Page not found'} – ${NAME}`
+  return `${NAME} – ${isPath(path) ? ROUTES[path].title : 'Page not found'}`
 }
 
 const PERSON = {
@@ -42,7 +42,7 @@ export function headHtml(path: string): string {
     `<meta data-page property="og:image" content="${pageUrl('/preview.png')}" />`,
     `<meta data-page property="og:image:width" content="1200" />`,
     `<meta data-page property="og:image:height" content="630" />`,
-    `<meta data-page property="og:image:alt" content="${NAME}, ${JOB_TITLE.toLowerCase()}" />`,
+    `<meta data-page property="og:image:alt" content="${NAME}, ${JOB_TITLE}" />`,
     `<meta data-page name="twitter:card" content="summary_large_image" />`,
   ]
   if (path === '/') {

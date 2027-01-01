@@ -16,7 +16,7 @@ test('the skip link is the first stop and moves focus past the header', async ({
 test('changing page updates the title and moves focus to the new content', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('navigation').getByRole('link', { name: 'About' }).press('Enter')
-  await expect(page).toHaveTitle('About – Tristan Hessell')
+  await expect(page).toHaveTitle('Tristan Hessell – About')
   await expect(page.getByRole('main')).toBeFocused()
   await expect(page.getByRole('link', { name: 'About', exact: true })).toHaveAttribute('aria-current', 'page')
 })

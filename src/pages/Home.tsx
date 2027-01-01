@@ -10,7 +10,7 @@ export function Home() {
           <p className="eyebrow">Hello, I'm</p>
           <h1 id="home-title">Tristan Hessell</h1>
           <p className="lede">
-            Software developer. I build things for the web and care about making
+            Software engineer. I build things for the web and care about making
             them fast, robust and usable by everyone.
           </p>
           <p className="actions">

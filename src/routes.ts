@@ -7,12 +7,12 @@ export const ROUTES = {
   '/': {
     title: 'Home',
     description:
-      'Tristan Hessell is a software developer who builds fast, robust and accessible things for the web.',
+      'Tristan Hessell is a software engineer who builds fast, robust and accessible things for the web.',
   },
   '/about': {
     title: 'About',
     description:
-      'About Tristan Hessell, a software developer working in TypeScript and React: what I do, how I work and how to get in touch.',
+      'About Tristan Hessell, a software engineer working in TypeScript and React: what I do, how I work and how to get in touch.',
   },
   '/art': {
     title: 'Generative art',

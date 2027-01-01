@@ -10,7 +10,7 @@ export function About() {
         <div className="intro-text">
           <h1 id="about-title">About me</h1>
           <p className="lede">
-            I'm Tristan, a software developer who enjoys turning ideas into
+            I'm Tristan, a software engineer who enjoys turning ideas into
             reliable, accessible software.
           </p>
         </div>
