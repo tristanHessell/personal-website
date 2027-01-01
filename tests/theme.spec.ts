@@ -40,7 +40,7 @@ for (const path of ['./', './art']) {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto(path)
     const html = page.locator('html')
-    const box = (await page.getByRole('button', { name: 'Dark theme' }).boundingBox())!
+    const box = (await page.getByRole('switch', { name: 'Dark theme' }).boundingBox())!
     const click = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
 
     await click()
@@ -50,3 +50,14 @@ for (const path of ['./', './art']) {
     expect(errors).toEqual([])
   })
 }
+
+test('the theme switch works from the keyboard and reports its state', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('./')
+  const toggle = page.getByRole('switch', { name: 'Dark theme' })
+  await expect(toggle).not.toBeChecked()
+  await toggle.focus()
+  await page.keyboard.press('Space')
+  await expect(toggle).toBeChecked()
+  await expect(toggle).toBeFocused()
+})
