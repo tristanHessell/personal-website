@@ -1,15 +1,21 @@
 import { EmailReveal } from '../components/EmailReveal'
+import { Portrait } from '../components/Portrait'
 import { SocialLinks } from '../components/SocialLinks'
 import { LINKEDIN_URL } from '../contact'
 
 export function About() {
   return (
     <article className="prose" aria-labelledby="about-title">
-      <h1 id="about-title">About me</h1>
-      <p className="lede">
-        I'm Tristan, a software developer who enjoys turning ideas into
-        reliable, accessible software.
-      </p>
+      <div className="intro">
+        <div className="intro-text">
+          <h1 id="about-title">About me</h1>
+          <p className="lede">
+            I'm Tristan, a software developer who enjoys turning ideas into
+            reliable, accessible software.
+          </p>
+        </div>
+        <Portrait />
+      </div>
 
       <h2>What I do</h2>
       <p>
