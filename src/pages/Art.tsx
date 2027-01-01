@@ -83,6 +83,7 @@ export function Art() {
               <canvas
                 ref={canvasRef}
                 className="art-canvas"
+                style={{ viewTransitionName: 'art-still' }}
                 role="img"
                 aria-label={`${info.title}: ${info.description}`}
               />
