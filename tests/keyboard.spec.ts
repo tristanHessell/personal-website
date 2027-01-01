@@ -38,6 +38,16 @@ test('projects on other sites open in a new tab and say so', async ({ page }) =>
   await expect(page.getByRole('link', { name: '13', exact: true })).not.toHaveAttribute('target')
 })
 
+test('the resume link comes before Art and opens in a new tab', async ({ page }) => {
+  await page.goto('./')
+  const links = page.getByRole('navigation').getByRole('link')
+  await expect(links).toHaveText(['Home', 'About', /^Resume/, 'Art', 'Projects', 'Puzzles'])
+  const resume = links.filter({ hasText: 'Resume' })
+  await expect(resume).toHaveAccessibleName('Resume (opens in a new tab)')
+  await expect(resume).toHaveAttribute('href', 'https://tristanhessell.github.io/resume/')
+  await expect(resume).toHaveAttribute('target', '_blank')
+})
+
 test('showing the email address moves focus to it', async ({ page }) => {
   await page.goto('./about')
   await page.getByRole('button', { name: 'Show email address' }).press('Enter')
