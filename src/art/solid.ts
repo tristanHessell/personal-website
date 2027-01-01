@@ -137,6 +137,51 @@ function box(base: Vec, half: number, height: number, turn: number, colour: Rgb,
   return [low, high, ...sides].map((pts) => ({ pts, colour, inside, sortBy }))
 }
 
+/**
+ * A tube through `centres`, as quads that each know which stretch `i` they belong to.
+ * `out` gives a rough sideways direction at each centre, never parallel to the tube.
+ * Tubes that aren't closed into a loop get flat ends.
+ */
+function tube(centres: Vec[], radius: number, around: number, closed: boolean, out: (c: Vec) => Vec) {
+  const n = centres.length
+  const at = (i: number) => centres[closed ? (i + n) % n : Math.min(n - 1, Math.max(0, i))]
+  const rings = centres.map((c, i) => {
+    const along = normalise(sub(at(i + 1), at(i - 1)))
+    const side = out(c)
+    const u = normalise(sub(side, scale(along, dot(side, along))))
+    const v = cross(along, u)
+    return Array.from({ length: around }, (_, j) => {
+      const a = (j / around) * TAU
+      return add(c, add(scale(u, radius * Math.cos(a)), scale(v, radius * Math.sin(a))))
+    })
+  })
+  const quads = rings.slice(closed ? 0 : 1).flatMap((_, k) => {
+    const ring = rings[k]
+    const next = rings[(k + 1) % n]
+    const inside = scale(add(centres[k], centres[(k + 1) % n]), 0.5)
+    return ring.map((pt, j) => {
+      const m = (j + 1) % around
+      return { i: k, pts: [pt, ring[m], next[m], next[j]], inside }
+    })
+  })
+  if (!closed) {
+    quads.push({ i: 0, pts: rings[0], inside: centres[1] })
+    quads.push({ i: n - 1, pts: rings[n - 1], inside: centres[n - 2] })
+  }
+  return quads
+}
+
+/** Points on a sphere of radius 1, in rows from top to bottom. */
+function sphere(rows: number, cols: number): Vec[][] {
+  return Array.from({ length: rows + 1 }, (_, i) =>
+    Array.from({ length: cols }, (_, j): Vec => {
+      const a = (i / rows) * Math.PI
+      const b = (j / cols) * TAU
+      return [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]
+    }),
+  )
+}
+
 /** Regular solids with corners 1 from the centre, as triangles or squares. */
 const G = (1 + Math.sqrt(5)) / 2
 const SOLIDS: { name: string; faces: Vec[][] }[] = (
@@ -170,11 +215,12 @@ const SOLIDS: { name: string; faces: Vec[][] }[] = (
   faces: faces.map((f) => [...f].map((i) => normalise(corners[parseInt(i, 12)]))),
 }))
 
-/** A slow turntable: a random direction and speed, looking down by about `pitch`. */
+/** A slow turntable: a random direction and speed, looking down by roughly `pitch`. */
 function turntable(r: Rand, pitch: number) {
   const speed = (r() < 0.5 ? -1 : 1) * (0.00012 + r() * 0.00018)
   const start = r() * TAU
-  return (t: number): Camera => ({ yaw: start + t * speed, pitch: pitch + Math.sin(t * 0.0002) * 0.1 })
+  const tilt = pitch + (r() - 0.5) * 0.3
+  return (t: number): Camera => ({ yaw: start + t * speed, pitch: tilt + Math.sin(t * 0.0002) * 0.1 })
 }
 
 const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
@@ -183,41 +229,27 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
     init(r, colours) {
       const [p, q] = pick(r, [[2, 3], [2, 5], [2, 7], [3, 2], [3, 4], [3, 5]])
       const minor = 0.24 + r() * 0.08
-      const tube = 0.08 + r() * 0.05
+      const radius = 0.08 + r() * 0.05
       const flow = 0.00005 + r() * 0.0001
       const LENGTH = 200
-      const AROUND = 10
       const centre = (i: number): Vec => {
         const a = (i / LENGTH) * TAU
         const d = 0.68 + minor * Math.cos(q * a)
         return [d * Math.cos(p * a), minor * Math.sin(q * a), d * Math.sin(p * a)]
       }
-      const centres = Array.from({ length: LENGTH }, (_, i) => centre(i))
-      const rings = centres.map((c, i) => {
-        const along = normalise(sub(centre(i + 0.5), centre(i - 0.5)))
-        // Away from the circle the knot winds around: never parallel to the knot.
-        const core = scale(normalise([c[0], 0, c[2]]), 0.68)
-        const out = sub(c, core)
-        const u = normalise(sub(out, scale(along, dot(out, along))))
-        const v = cross(along, u)
-        return Array.from({ length: AROUND }, (_, j) => {
-          const a = (j / AROUND) * TAU
-          return add(c, add(scale(u, tube * Math.cos(a)), scale(v, tube * Math.sin(a))))
-        })
-      })
+      const quads = tube(
+        Array.from({ length: LENGTH }, (_, i) => centre(i)),
+        radius,
+        10,
+        true,
+        // Away from the circle the knot winds around.
+        (c) => sub(c, scale(normalise([c[0], 0, c[2]]), 0.68)),
+      )
       return {
         what: `A single tube tied into a knot that winds ${p} times around and ${q} times through a ring, slowly turning as colour flows along it`,
         camera: turntable(r, 0.9),
         faces: (t) =>
-          rings.flatMap((ring, i) => {
-            const next = rings[(i + 1) % LENGTH]
-            const colour = gradient(colours, i / LENGTH + t * flow)
-            const inside = scale(add(centres[i], centres[(i + 1) % LENGTH]), 0.5)
-            return ring.map((pt, j) => {
-              const k = (j + 1) % AROUND
-              return { pts: [pt, ring[k], next[k], next[j]], colour, inside }
-            })
-          }),
+          quads.map(({ i, pts, inside }) => ({ pts, inside, colour: gradient(colours, i / LENGTH + t * flow) })),
       }
     },
   },
@@ -252,7 +284,6 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
   {
     name: 'Morphing orb',
     init(r, colours) {
-      const ROWS = 28
       const COLS = 44
       const waves = Array.from({ length: 4 }, () => ({
         dir: scale(normalise([r() - 0.5, r() - 0.5, r() - 0.5]), 2 + r() * 4),
@@ -260,13 +291,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
         phase: r() * TAU,
       }))
       const bump = 0.15 + r() * 0.13
-      const grid = Array.from({ length: ROWS + 1 }, (_, i) =>
-        Array.from({ length: COLS }, (_, j): Vec => {
-          const a = (i / ROWS) * Math.PI
-          const b = (j / COLS) * TAU
-          return [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]
-        }),
-      )
+      const grid = sphere(28, COLS)
       return {
         what: 'A floating orb whose surface swells and dips like slow liquid, its colours following the hills and hollows',
         camera: turntable(r, 0.35),
@@ -350,6 +375,240 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
               eye[2],
             ])
           }).flat(),
+      }
+    },
+  },
+  {
+    name: 'Helix',
+    init(r, colours) {
+      const strands = 2 + Math.floor(r() * 2)
+      const turns = (1.8 + r() * 2) / strands
+      const radius = 0.32 + r() * 0.15
+      const thick = 0.05 + r() * 0.03
+      const rungs = 12 + Math.floor(r() * 8)
+      const speed = 0.0003 + r() * 0.0003
+      const STEPS = 60
+      return {
+        what: `${strands === 2 ? 'Two' : 'Three'} strands coiled around each other and joined by ${rungs} sets of rungs, winding tighter and looser like a spring`,
+        camera: turntable(r, 0.3),
+        faces(t) {
+          const coil = turns * (1 + 0.35 * Math.sin(t * speed))
+          const point = (k: number, strand: number, d: number): Vec => {
+            const a = (k - 0.5) * coil * TAU + (strand / strands) * TAU
+            return [d * Math.cos(a), k * 1.9 - 0.95, d * Math.sin(a)]
+          }
+          return Array.from({ length: strands }, (_, strand) => {
+            const path = Array.from({ length: STEPS + 1 }, (_, i) => point(i / STEPS, strand, radius))
+            const rail = tube(path, thick, 8, false, (c) => [c[0], 0, c[2]]).map(({ i, pts, inside }) => ({
+              pts,
+              inside,
+              colour: gradient(colours, strand / strands + (i / STEPS) * 0.3),
+            }))
+            const spokes = Array.from({ length: rungs }, (_, i) => {
+              const k = (i + 0.5) / rungs
+              const spoke = [0, 0.25, 0.5, 0.75, 1].map((d) => point(k, strand, d * radius))
+              const colour = gradient(colours, k + t * 0.00008)
+              return tube(spoke, thick * 0.5, 6, false, () => [0, 1, 0]).map(({ pts, inside }) => ({ pts, inside, colour }))
+            })
+            return [rail, ...spokes].flat()
+          }).flat()
+        },
+      }
+    },
+  },
+  {
+    name: 'Gyroscope',
+    init(r, colours) {
+      const n = 4 + Math.floor(r() * 4)
+      const gap = 0.8 / n
+      const SEGMENTS = 44
+      const rings = Array.from({ length: n }, (_, k) => {
+        const d = 0.98 - k * gap
+        const path = Array.from({ length: SEGMENTS }, (_, i): Vec => {
+          const a = (i / SEGMENTS) * TAU
+          return [d * Math.cos(a), 0, d * Math.sin(a)]
+        })
+        return {
+          // Thinner than the gaps, so rings pass through each other without touching.
+          quads: tube(path, gap * (0.2 + r() * 0.2), 7, true, (c) => c),
+          colour: colours[k % colours.length],
+          speed: (r() < 0.5 ? -1 : 1) * (0.0002 + r() * 0.0005),
+          phase: r() * TAU,
+          axis: r() * TAU,
+        }
+      })
+      return {
+        what: `${n} rings nested inside one another, each tipping over at its own pace like a gyroscope`,
+        camera: turntable(r, 0.4),
+        faces: (t) =>
+          rings.flatMap(({ quads, colour, speed, phase, axis }) => {
+            const place = (v: Vec) => rotateY(rotateX(v, phase + t * speed), axis)
+            return quads.map(({ pts, inside }) => ({ pts: pts.map(place), inside: place(inside), colour }))
+          }),
+      }
+    },
+  },
+  {
+    name: 'Rolling hills',
+    init(r, colours) {
+      const N = 28
+      const SIZE = 1.35
+      const hills = Array.from({ length: 4 }, (_, i) => {
+        const a = r() * TAU
+        const k = 2 + i * 1.5 + r() * 2
+        return { x: Math.cos(a) * k, z: Math.sin(a) * k, tall: 1 / (1 + i * 0.6), w: 0.0003 + r() * 0.0006, phase: r() * TAU }
+      })
+      const total = hills.reduce((sum, h) => sum + h.tall, 0)
+      const relief = 0.3 + r() * 0.22
+      const FLOOR = -0.62
+      return {
+        what: 'A square block of landscape whose hills and valleys roll past like a slow swell, coloured by height',
+        camera: turntable(r, 0.65),
+        faces(t, eye) {
+          const land = Array.from({ length: N + 1 }, (_, i) =>
+            Array.from({ length: N + 1 }, (_, j) => {
+              const x = (i / N - 0.5) * SIZE
+              const z = (j / N - 0.5) * SIZE
+              // From -1 to 1.
+              const h = hills.reduce((sum, w) => sum + w.tall * Math.sin(x * w.x + z * w.z + w.phase + t * w.w), 0) / total
+              return { h, pt: [x, h * relief, z] as Vec }
+            }),
+          )
+          // Hills hide each other by distance across the ground, whatever their height.
+          const ground = (pts: Vec[]): Vec => {
+            const mid = middle(pts)
+            return [mid[0], eye[1], mid[2]]
+          }
+          const faces: Face[] = []
+          for (let i = 0; i < N; i++) {
+            for (let j = 0; j < N; j++) {
+              const corners = [land[i][j], land[i + 1][j], land[i + 1][j + 1], land[i][j + 1]]
+              const pts = corners.map((c) => c.pt)
+              const h = corners.reduce((sum, c) => sum + c.h, 0) / 4
+              const mid = middle(pts)
+              faces.push({ pts, colour: gradient(colours, h * 0.4 + 0.5), inside: [mid[0], mid[1] - 1, mid[2]], sortBy: ground(pts) })
+            }
+            // The cut sides of the block.
+            for (const [a, b] of [
+              [land[i][0], land[i + 1][0]],
+              [land[i][N], land[i + 1][N]],
+              [land[0][i], land[0][i + 1]],
+              [land[N][i], land[N][i + 1]],
+            ]) {
+              const pts: Vec[] = [a.pt, b.pt, [b.pt[0], FLOOR, b.pt[2]], [a.pt[0], FLOOR, a.pt[2]]]
+              faces.push({ pts, colour: colours[0], inside: [0, middle(pts)[1], 0], sortBy: ground(pts) })
+            }
+          }
+          return faces
+        },
+      }
+    },
+  },
+  {
+    name: 'Sea urchin',
+    init(r, colours) {
+      const n = 90 + Math.floor(r() * 110)
+      const core = 0.35 + r() * 0.15
+      const sides = 3 + Math.floor(r() * 3)
+      const width = (core * 1.5) / Math.sqrt(n)
+      const wave = scale(normalise([r() - 0.5, r() - 0.5, r() - 0.5]), 2 + r() * 4)
+      const speed = 0.0008 + r() * 0.0008
+      const COLS = 24
+      const ball = sphere(14, COLS).map((row) => row.map((v) => scale(v, core)))
+      const body = ball.slice(1).flatMap((row, i) =>
+        row.map((pt, j): Face => {
+          const k = (j + 1) % COLS
+          return { pts: [pt, row[k], ball[i][k], ball[i][j]], colour: colours[0], inside: [0, 0, 0] }
+        }),
+      )
+      // Evenly spread by turning a golden angle between each spike and the next.
+      const spikes = Array.from({ length: n }, (_, i) => {
+        const y = 1 - (2 * i + 1) / n
+        const a = i * Math.PI * (3 - Math.sqrt(5))
+        const d = Math.sqrt(1 - y * y)
+        const dir: Vec = [d * Math.cos(a), y, d * Math.sin(a)]
+        const u = normalise(cross(dir, Math.abs(y) < 0.9 ? [0, 1, 0] : [1, 0, 0]))
+        const v = cross(dir, u)
+        const foot = Array.from({ length: sides }, (_, j) => {
+          const b = (j / sides) * TAU
+          return add(scale(dir, core * 0.97), add(scale(u, width * Math.cos(b)), scale(v, width * Math.sin(b))))
+        })
+        return { dir, foot }
+      })
+      return {
+        what: `A ball bristling with ${n} spikes that stretch and shrink as waves pass over it, like a sea urchin in a current`,
+        camera: turntable(r, 0.3),
+        faces: (t) => [
+          ...body,
+          ...spikes.flatMap(({ dir, foot }) => {
+            // From 0 to 1.
+            const h = (1 + Math.sin(dot(dir, wave) - t * speed)) / 2
+            const length = 0.12 + h * (0.9 - core)
+            const tip = scale(dir, core + length)
+            const inside = scale(dir, core + length * 0.1)
+            const colour = gradient(colours, 0.15 + h * 0.7)
+            return foot.map((pt, j) => ({ pts: [pt, foot[(j + 1) % sides], tip], colour, inside, sortBy: scale(dir, core + length / 3) }))
+          }),
+        ],
+      }
+    },
+  },
+  {
+    name: 'Pulsing lattice',
+    init(r, colours) {
+      const n = 4 + Math.floor(r() * 4)
+      const cell = 1.15 / n
+      const wave = scale(normalise([r() - 0.5, r() - 0.5, r() - 0.5]), 3 + r() * 4)
+      const speed = 0.0007 + r() * 0.0007
+      const radial = r() < 0.5
+      const cells = Array.from({ length: n ** 3 }, (_, i): Vec => {
+        const along = (k: number) => ((k % n) + 0.5) * cell - 0.575
+        return [along(i), along(Math.floor(i / n)), along(Math.floor(i / n / n))]
+      })
+      return {
+        what: `${n ** 3} cubes in a ${n} by ${n} by ${n} lattice, growing and shrinking as waves ${radial ? 'spread out from its centre' : 'sweep through it'}`,
+        camera: turntable(r, 0.5),
+        faces: (t) =>
+          cells.flatMap((c) => {
+            // From 0 to 1.
+            const h = (1 + Math.sin((radial ? Math.hypot(...c) * 7 : dot(c, wave)) - t * speed)) / 2
+            const half = cell * (0.1 + h * 0.34)
+            return box([c[0], c[1] - half, c[2]], half, half * 2, 0, gradient(colours, h * 0.8), c)
+          }),
+      }
+    },
+  },
+  {
+    name: 'Twisted ribbon',
+    init(r, colours) {
+      const halfTwists = 1 + Math.floor(r() * 6)
+      const width = 0.2 + r() * 0.12
+      const ripple = r() * 0.2
+      const folds = 2 + Math.floor(r() * 3)
+      const roll = (r() < 0.5 ? -1 : 1) * (0.0002 + r() * 0.0003)
+      const STEPS = 120
+      const ACROSS = 6
+      const sided = halfTwists % 2 ? 'so it has only one side' : 'so its two sides never meet'
+      return {
+        what: `A ribbon joined into a loop with ${halfTwists} half ${halfTwists === 1 ? 'twist' : 'twists'}, ${sided}, endlessly rolling through itself`,
+        camera: turntable(r, 0.7),
+        faces(t, eye) {
+          const point = (i: number, j: number): Vec => {
+            const a = (i / STEPS) * TAU
+            const b = (a * halfTwists) / 2 + t * roll
+            const w = (j / ACROSS - 0.5) * 2 * width
+            const d = 0.72 + w * Math.cos(b)
+            return [d * Math.cos(a), w * Math.sin(b) + ripple * Math.sin(a * folds + t * 0.0004), d * Math.sin(a)]
+          }
+          return Array.from({ length: STEPS * ACROSS }, (_, k): Face => {
+            const i = Math.floor(k / ACROSS)
+            const j = k % ACROSS
+            const pts = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)]
+            const mid = middle(pts)
+            // Behind the face from wherever it's seen, as both sides of a ribbon show.
+            return { pts, colour: gradient(colours, i / STEPS + t * 0.00005), inside: sub(scale(mid, 2), eye) }
+          })
+        },
       }
     },
   },
