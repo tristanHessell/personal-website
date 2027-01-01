@@ -11,6 +11,10 @@ npm ci
 npm run dev
 ```
 
+## Portrait
+
+The Home and About pages show `src/assets/portrait.jpg` (`.jpeg`, `.png` and `.webp` also work), cropped to a circle around its centre. Use a square photo of about 800px, with location metadata removed. Without one, the pages show initials.
+
 ## Accessibility tests
 
 ```bash

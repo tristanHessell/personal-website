@@ -232,7 +232,38 @@ main {
 
 .hero {
   padding-bottom: 2rem;
+}
+/* Text beside a portrait. wrap-reverse puts the portrait above the text on
+   narrow screens, while screen readers still get the heading first. */
+.intro {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  gap: 1.5rem 3rem;
+}
+.intro-text {
+  flex: 1 1 min(100%, 22rem);
   max-width: var(--measure);
+}
+.portrait {
+  flex: none;
+  width: clamp(9rem, 26vw, 16rem);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+.prose .portrait {
+  width: clamp(9rem, 22vw, 13rem);
+}
+.portrait-initials {
+  display: grid;
+  place-items: center;
+  font-size: 4rem;
+  font-weight: 700;
+  color: var(--on-accent);
+  background: var(--accent);
 }
 .eyebrow {
   color: var(--muted);
