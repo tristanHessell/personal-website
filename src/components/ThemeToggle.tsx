@@ -9,9 +9,9 @@ export function ThemeToggle() {
       className="theme-toggle"
       onClick={toggle}
       role="switch"
+      aria-label="Dark theme"
       aria-checked={isDark}
     >
-      <span>Dark theme</span>
       <span className="switch-track">
         <span className="switch-thumb">
           <svg

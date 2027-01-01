@@ -81,7 +81,7 @@ Changing theme fades the page from one to the other, unless the visitor prefers 
 
 These stay the same in both themes, or have their own rules:
 
-- **Icon and link preview image:** always the dark theme's gold and navy. They are written into `public/favicon.svg`, `public/preview.png` and `.face` in `src/index.css`.
+- **Browser tab icon and link preview image:** always the dark theme's gold and navy. They are written into `public/favicon.svg` and `public/preview.png`. The same face on the pages (`.face` in `src/index.css`) uses `--accent` and `--on-accent` instead, so it's blue and white in the light theme.
 - **Puzzle tiles:** four fixed colours, each at least 3:1 against `--surface`.
 - **Daily art:** generated each day, with a light or dark background to suit the theme.
 - **Resume:** belts, company logos and the light side of the business card use their real colours.
