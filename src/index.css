@@ -334,10 +334,10 @@ main {
   width: clamp(9rem, 22vw, 13rem);
 }
 
-/* The site's icon. Same colours as the favicon, in both themes. */
+/* The site's icon, in the theme's colours. The favicon is always gold and navy. */
 .face {
-  fill: #0e1526;
-  background: #f2c14e;
+  fill: var(--on-accent);
+  background: var(--accent);
 }
 .face-eyes circle {
   transform-box: fill-box;
@@ -345,8 +345,6 @@ main {
 }
 .site-icon {
   flex: none;
-  fill: var(--on-accent);
-  background: var(--accent);
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 19%;
