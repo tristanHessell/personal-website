@@ -11,6 +11,10 @@ npm ci
 npm run dev
 ```
 
+## Colours
+
+The light and dark themes are described in [`docs/colours.md`](docs/colours.md): each colour, when to use it, and examples.
+
 ## Portrait
 
 The Home and About pages show `src/assets/portrait.jpg` (`.jpeg`, `.png` and `.webp` also work), cropped to a circle around its centre. Use a square photo of about 800px, with location metadata removed. Without one, the pages show the site's icon.

@@ -1,50 +1,33 @@
 /*
- * Colour pairs are chosen to meet WCAG 2.2 AAA contrast (≥ 7:1 for text,
- * ≥ 3:1 for UI boundaries/focus) in both themes.
+ * The colours are described in docs/colours.md. Text pairs meet WCAG 2.2 AAA
+ * contrast (≥ 7:1), and controls and focus outlines are ≥ 3:1, in both themes.
  */
 :root {
-  color-scheme: light;
-  --bg: #ffffff;
-  --surface: #f3f4f6;
-  --text: #16181d; /* 17.6:1 on bg */
-  --muted: #3b3f47; /* 10.4:1 on bg */
-  --accent: #0a4a8a; /* 9.0:1 on bg */
-  --accent-hover: #06305c;
-  --on-accent: #ffffff;
-  --border: #6b7280; /* 4.8:1 on bg */
-  --focus: #b3006b;
+  /* light-dark() follows color-scheme, so a theme is a single property switch. */
+  color-scheme: light dark;
+
+  /* Copied from the resume site: src/styles.css in tristanhessell/resume. */
+  --bg: light-dark(#f6f8fc, #0e1526);
+  --text: light-dark(#141b2b, #e8ecf5);
+  --muted: light-dark(#4a5469, #aab4ca);
+  --accent: light-dark(#1f47b8, #f2c14e);
+  --rule: light-dark(#c6cedf, #2e3a55);
+  --control: light-dark(#6c7890, #7f8cab);
+  --on-accent: light-dark(#ffffff, #0e1526);
+
+  /* Only on this site. */
+  --surface: light-dark(#ffffff, #18223a);
+  --accent-hover: light-dark(#16348a, #f8d988);
 
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --measure: 70ch;
   --radius: 0.5rem;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-    --bg: #121418;
-    --surface: #1d2027;
-    --text: #f3f4f6; /* 16.6:1 */
-    --muted: #c9ccd2; /* 11.3:1 */
-    --accent: #9ecbff; /* 10.9:1 */
-    --accent-hover: #cfe5ff;
-    --on-accent: #0b0d10;
-    --border: #8b919c;
-    --focus: #ffb3e0;
-  }
+:root[data-theme='light'] {
+  color-scheme: light;
 }
-
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #121418;
-  --surface: #1d2027;
-  --text: #f3f4f6;
-  --muted: #c9ccd2;
-  --accent: #9ecbff;
-  --accent-hover: #cfe5ff;
-  --on-accent: #0b0d10;
-  --border: #8b919c;
-  --focus: #ffb3e0;
 }
 
 *,
@@ -108,7 +91,7 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
   border-radius: 2px;
 }
@@ -153,7 +136,7 @@ main:focus {
 
 /* Header */
 .site-header {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--rule);
 }
 .header-inner {
   display: flex;
@@ -219,7 +202,7 @@ main:focus {
   font-size: 1rem;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control);
   border-radius: 999px;
   cursor: pointer;
 }
@@ -255,7 +238,7 @@ main {
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 50%;
-  border: 1px solid var(--border);
+  border: 1px solid var(--rule);
 }
 .prose .portrait {
   width: clamp(9rem, 22vw, 13rem);
@@ -263,8 +246,8 @@ main {
 
 /* The site's icon. Same colours as the favicon, in both themes. */
 .face {
-  fill: #121418;
-  background: #9ecbff;
+  fill: #0e1526;
+  background: #f2c14e;
 }
 .face-eyes circle {
   transform-box: fill-box;
@@ -346,7 +329,7 @@ main {
 
 /* Footer */
 .site-footer {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--rule);
   color: var(--muted);
   font-size: 1rem;
 }
@@ -389,7 +372,7 @@ main {
   padding: 0 0.75rem;
   color: var(--text);
   background: var(--surface);
-  border: 2px solid var(--border);
+  border: 2px solid var(--control);
   border-radius: var(--radius);
 }
 audio {
@@ -406,7 +389,7 @@ audio {
   width: 100%;
   aspect-ratio: 1;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
+  border: 1px solid var(--rule);
 }
 .art-figure figcaption {
   margin-top: 0.75rem;
@@ -473,7 +456,7 @@ audio {
   margin-block: 1.5rem 0.75rem;
   overflow: auto;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control);
   border-radius: var(--radius);
   touch-action: none; /* a finger on empty space draws a selection box */
   user-select: none;
