@@ -38,9 +38,13 @@ export function DailyAnimation({
       width = canvas.clientWidth
       const a = create(canvas, date, theme)
       // Pre-roll so the first visible frame (and the paused view) has content.
-      let t = a.stateless ? 4000 : 0
-      if (a.stateless) a.step(t)
-      for (; t < 4000; t += 16) a.step(t)
+      // This runs before the page can paint, so only draw frames that will be seen.
+      const t = 4000
+      if (!a.stateless) {
+        const skip = a.advance ?? a.step
+        for (let past = 0; past < t; past += 16) skip(past)
+      }
+      a.step(t)
       anim.current = { step: a.step, t }
       setInfo({ title: a.title, description: a.description, number: a.number })
     }

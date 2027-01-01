@@ -21,7 +21,11 @@ export function Art() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    let width = 0
     const draw = () => {
+      // The observer also reports the starting size, which is already drawn.
+      if (canvas.clientWidth === width) return
+      width = canvas.clientWidth
       const piece = render(canvas, date, theme)
       setInfo(piece)
     }
