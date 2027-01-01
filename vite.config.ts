@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import react from '@vitejs/plugin-react'
-import { createServer, defineConfig, type Plugin } from 'vite'
+import { build, defineConfig, type Plugin } from 'vite'
 
 const base = '/personal-website/'
 const dist = resolve(import.meta.dirname, 'dist')
@@ -12,30 +13,24 @@ function prerender(): Plugin {
     name: 'prerender',
     apply: 'build',
     async closeBundle() {
-      const server = await createServer({
+      // A server build, not a dev server, so images get the same URLs as in the browser build.
+      const outDir = resolve(import.meta.dirname, 'node_modules/.prerender')
+      await build({
         configFile: false,
         root: import.meta.dirname,
         base,
-        mode: 'production',
-        // Its own cache, so a build doesn't break a dev server that is running.
-        cacheDir: 'node_modules/.vite-prerender',
-        appType: 'custom',
+        logLevel: 'warn',
         plugins: [react()],
-        server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-        optimizeDeps: { noDiscovery: true },
+        build: { ssr: 'src/prerender.tsx', outDir, emptyOutDir: true, copyPublicDir: false },
       })
-      try {
-        const { prerender } = (await server.ssrLoadModule('/src/prerender.tsx')) as {
-          prerender: (template: string) => [string, string][]
-        }
-        const template = await readFile(resolve(dist, 'index.html'), 'utf8')
-        for (const [name, contents] of prerender(template)) {
-          const file = resolve(dist, name)
-          await mkdir(dirname(file), { recursive: true })
-          await writeFile(file, contents)
-        }
-      } finally {
-        await server.close()
+      const { prerender } = (await import(pathToFileURL(resolve(outDir, 'prerender.js')).href)) as {
+        prerender: (template: string) => [string, string][]
+      }
+      const template = await readFile(resolve(dist, 'index.html'), 'utf8')
+      for (const [name, contents] of prerender(template)) {
+        const file = resolve(dist, name)
+        await mkdir(dirname(file), { recursive: true })
+        await writeFile(file, contents)
       }
     },
   }
