@@ -3,7 +3,7 @@ import { ROUTES } from '../src/routes.ts'
 
 /** What crawlers, link previews and agents see: the HTML as served, with no scripts run. */
 
-const SITE = 'https://tristanhessell.github.io/personal-website'
+const SITE = 'https://tristanhessell.github.io'
 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false })
@@ -72,4 +72,23 @@ test('the sitemap lists every page', async ({ request }) => {
   expect(response.status()).toBe(200)
   const urls = [...(await response.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])
   expect(urls).toEqual(Object.keys(ROUTES).map((path) => SITE + path))
+})
+
+test('robots.txt allows crawling and points to the sitemap', async ({ request }) => {
+  const response = await request.get('./robots.txt')
+  expect(response.status()).toBe(200)
+  const text = await response.text()
+  expect(text).toContain(`Sitemap: ${SITE}/sitemap.xml`)
+  expect(text).not.toMatch(/^Disallow: \S/m)
+})
+
+test('addresses from before the move redirect to the same page', async ({ page }) => {
+  for (const [path, { title }] of Object.entries(ROUTES)) {
+    for (const old of new Set([`/personal-website${path}`, `/personal-website${path.replace(/\/?$/, '/')}`])) {
+      const response = await page.goto(old)
+      expect(response?.status()).toBe(200)
+      await page.waitForURL((url) => url.pathname === path)
+      await expect(page).toHaveTitle(path === '/' ? 'Tristan Hessell' : `${title} – Tristan Hessell`)
+    }
+  }
 })

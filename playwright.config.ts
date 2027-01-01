@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 4183
-const baseURL = `http://localhost:${PORT}/personal-website/`
+const baseURL = `http://localhost:${PORT}/`
 
 export default defineConfig({
   testDir: 'tests',

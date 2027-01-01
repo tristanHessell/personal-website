@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { build, defineConfig, type Plugin } from 'vite'
 
-const base = '/personal-website/'
+const base = '/'
 const dist = resolve(import.meta.dirname, 'dist')
 
 /** Writes each page as static HTML, so it can be read without running JavaScript. */
