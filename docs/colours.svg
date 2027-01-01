@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<title>The light and dark themes: every colour, and examples of text, links, buttons, a field and a panel</title>
+<style>
+  .light { --bg: #f6f8fc; --surface: #ffffff; --text: #141b2b; --muted: #4a5469; --accent: #1f47b8; --accent-hover: #16348a; --on-accent: #ffffff; --control: #6c7890; --rule: #c6cedf; }
+  .dark { --bg: #0e1526; --surface: #18223a; --text: #e8ecf5; --muted: #aab4ca; --accent: #f2c14e; --accent-hover: #f8d988; --on-accent: #0e1526; --control: #7f8cab; --rule: #2e3a55; }
+  .page { fill: var(--bg); }
+  .panel { fill: var(--surface); stroke: var(--control); }
+  .text { fill: var(--text); }
+  .muted { fill: var(--muted); }
+  .link { fill: var(--accent); text-decoration: underline; }
+  .link-hover { fill: var(--accent-hover); text-decoration: underline; }
+  .button { fill: var(--accent); }
+  .button-hover { fill: var(--accent-hover); }
+  .label { fill: var(--on-accent); font-weight: 600; }
+  .outline { fill: none; stroke: var(--accent); stroke-width: 3; }
+  .rule { stroke: var(--rule); }
+  .swatch { stroke: var(--control); }
+</style>
+<g class="light" transform="translate(0 0)" font-size="15">
+<rect class="page" width="480" height="600"/>
+<text class="text" x="28" y="48" font-size="26" font-weight="700">Light</text>
+<rect class="swatch" x="28" y="72" width="40" height="40" rx="6" style="fill: var(--bg)"/>
+<text class="text" x="76" y="88" font-size="12" font-weight="600">--bg</text><text class="muted" x="76" y="106" font-size="12">#f6f8fc</text>
+<rect class="swatch" x="172" y="72" width="40" height="40" rx="6" style="fill: var(--surface)"/>
+<text class="text" x="220" y="88" font-size="12" font-weight="600">--surface</text><text class="muted" x="220" y="106" font-size="12">#ffffff</text>
+<rect class="swatch" x="316" y="72" width="40" height="40" rx="6" style="fill: var(--text)"/>
+<text class="text" x="364" y="88" font-size="12" font-weight="600">--text</text><text class="muted" x="364" y="106" font-size="12">#141b2b</text>
+<rect class="swatch" x="28" y="148" width="40" height="40" rx="6" style="fill: var(--muted)"/>
+<text class="text" x="76" y="164" font-size="12" font-weight="600">--muted</text><text class="muted" x="76" y="182" font-size="12">#4a5469</text>
+<rect class="swatch" x="172" y="148" width="40" height="40" rx="6" style="fill: var(--accent)"/>
+<text class="text" x="220" y="164" font-size="12" font-weight="600">--accent</text><text class="muted" x="220" y="182" font-size="12">#1f47b8</text>
+<rect class="swatch" x="316" y="148" width="40" height="40" rx="6" style="fill: var(--accent-hover)"/>
+<text class="text" x="364" y="164" font-size="12" font-weight="600">--accent-hover</text><text class="muted" x="364" y="182" font-size="12">#16348a</text>
+<rect class="swatch" x="28" y="224" width="40" height="40" rx="6" style="fill: var(--on-accent)"/>
+<text class="text" x="76" y="240" font-size="12" font-weight="600">--on-accent</text><text class="muted" x="76" y="258" font-size="12">#ffffff</text>
+<rect class="swatch" x="172" y="224" width="40" height="40" rx="6" style="fill: var(--control)"/>
+<text class="text" x="220" y="240" font-size="12" font-weight="600">--control</text><text class="muted" x="220" y="258" font-size="12">#6c7890</text>
+<rect class="swatch" x="316" y="224" width="40" height="40" rx="6" style="fill: var(--rule)"/>
+<text class="text" x="364" y="240" font-size="12" font-weight="600">--rule</text><text class="muted" x="364" y="258" font-size="12">#c6cedf</text>
+<path class="rule" d="M28 300H452"/>
+<text class="text" x="28" y="336" font-size="20" font-weight="700">Heading in --text</text>
+<text class="muted" x="28" y="362">Supporting text in --muted</text>
+<text class="link" x="28" y="392">Link in --accent</text>
+<text class="link-hover" x="240" y="392">Hovered in --accent-hover</text>
+<rect class="button" x="28" y="416" width="120" height="44" rx="8"/><text class="label" x="88" y="443" text-anchor="middle">Button</text>
+<rect class="button-hover" x="164" y="416" width="120" height="44" rx="8"/><text class="label" x="224" y="443" text-anchor="middle">Hovered</text>
+<rect class="button" x="306" y="416" width="120" height="44" rx="8"/><text class="label" x="366" y="443" text-anchor="middle">Focused</text>
+<rect class="outline" x="301.5" y="411.5" width="129" height="53" rx="5"/>
+<rect class="panel" x="28" y="488" width="424" height="84" rx="8"/>
+<text class="text" x="48" y="522">Panel or field: --surface inside --control</text>
+<text class="muted" x="48" y="548">--muted is readable here too</text>
+</g>
+<g class="dark" transform="translate(480 0)" font-size="15">
+<rect class="page" width="480" height="600"/>
+<text class="text" x="28" y="48" font-size="26" font-weight="700">Dark</text>
+<rect class="swatch" x="28" y="72" width="40" height="40" rx="6" style="fill: var(--bg)"/>
+<text class="text" x="76" y="88" font-size="12" font-weight="600">--bg</text><text class="muted" x="76" y="106" font-size="12">#0e1526</text>
+<rect class="swatch" x="172" y="72" width="40" height="40" rx="6" style="fill: var(--surface)"/>
+<text class="text" x="220" y="88" font-size="12" font-weight="600">--surface</text><text class="muted" x="220" y="106" font-size="12">#18223a</text>
+<rect class="swatch" x="316" y="72" width="40" height="40" rx="6" style="fill: var(--text)"/>
+<text class="text" x="364" y="88" font-size="12" font-weight="600">--text</text><text class="muted" x="364" y="106" font-size="12">#e8ecf5</text>
+<rect class="swatch" x="28" y="148" width="40" height="40" rx="6" style="fill: var(--muted)"/>
+<text class="text" x="76" y="164" font-size="12" font-weight="600">--muted</text><text class="muted" x="76" y="182" font-size="12">#aab4ca</text>
+<rect class="swatch" x="172" y="148" width="40" height="40" rx="6" style="fill: var(--accent)"/>
+<text class="text" x="220" y="164" font-size="12" font-weight="600">--accent</text><text class="muted" x="220" y="182" font-size="12">#f2c14e</text>
+<rect class="swatch" x="316" y="148" width="40" height="40" rx="6" style="fill: var(--accent-hover)"/>
+<text class="text" x="364" y="164" font-size="12" font-weight="600">--accent-hover</text><text class="muted" x="364" y="182" font-size="12">#f8d988</text>
+<rect class="swatch" x="28" y="224" width="40" height="40" rx="6" style="fill: var(--on-accent)"/>
+<text class="text" x="76" y="240" font-size="12" font-weight="600">--on-accent</text><text class="muted" x="76" y="258" font-size="12">#0e1526</text>
+<rect class="swatch" x="172" y="224" width="40" height="40" rx="6" style="fill: var(--control)"/>
+<text class="text" x="220" y="240" font-size="12" font-weight="600">--control</text><text class="muted" x="220" y="258" font-size="12">#7f8cab</text>
+<rect class="swatch" x="316" y="224" width="40" height="40" rx="6" style="fill: var(--rule)"/>
+<text class="text" x="364" y="240" font-size="12" font-weight="600">--rule</text><text class="muted" x="364" y="258" font-size="12">#2e3a55</text>
+<path class="rule" d="M28 300H452"/>
+<text class="text" x="28" y="336" font-size="20" font-weight="700">Heading in --text</text>
+<text class="muted" x="28" y="362">Supporting text in --muted</text>
+<text class="link" x="28" y="392">Link in --accent</text>
+<text class="link-hover" x="240" y="392">Hovered in --accent-hover</text>
+<rect class="button" x="28" y="416" width="120" height="44" rx="8"/><text class="label" x="88" y="443" text-anchor="middle">Button</text>
+<rect class="button-hover" x="164" y="416" width="120" height="44" rx="8"/><text class="label" x="224" y="443" text-anchor="middle">Hovered</text>
+<rect class="button" x="306" y="416" width="120" height="44" rx="8"/><text class="label" x="366" y="443" text-anchor="middle">Focused</text>
+<rect class="outline" x="301.5" y="411.5" width="129" height="53" rx="5"/>
+<rect class="panel" x="28" y="488" width="424" height="84" rx="8"/>
+<text class="text" x="48" y="522">Panel or field: --surface inside --control</text>
+<text class="muted" x="48" y="548">--muted is readable here too</text>
+</g>
+</svg>
