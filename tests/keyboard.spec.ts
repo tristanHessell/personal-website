@@ -28,6 +28,16 @@ test('the projects page links to the contact details on the about page', async (
   await expect(page.getByRole('heading', { name: 'Get in touch' })).toBeVisible()
 })
 
+test('projects on other sites open in a new tab and say so', async ({ page }) => {
+  await page.goto('./projects')
+  for (const name of ['Star Trek Aliens', 'HessellMakes']) {
+    const link = page.getByRole('link', { name: `${name} (opens in a new tab)` })
+    await expect(link).toHaveAttribute('target', '_blank')
+    await expect(link.locator('svg')).toBeVisible()
+  }
+  await expect(page.getByRole('link', { name: '13', exact: true })).not.toHaveAttribute('target')
+})
+
 test('showing the email address moves focus to it', async ({ page }) => {
   await page.goto('./about')
   await page.getByRole('button', { name: 'Show email address' }).press('Enter')
