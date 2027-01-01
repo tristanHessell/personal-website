@@ -4,6 +4,7 @@ export type Theme = 'light' | 'dark'
 const query = '(prefers-color-scheme: dark)'
 
 function systemTheme(): Theme {
+  if (import.meta.env.SSR) return 'light'
   return window.matchMedia(query).matches ? 'dark' : 'light'
 }
 
@@ -49,6 +50,7 @@ export function useTheme() {
 }
 
 function resolvedTheme(): Theme {
+  if (import.meta.env.SSR) return 'light'
   const t = document.documentElement.dataset.theme
   return t === 'light' || t === 'dark' ? t : systemTheme()
 }

@@ -8,7 +8,7 @@ import { Projects } from './pages/Projects'
 import { Puzzles } from './pages/Puzzles'
 import { Thirteen } from './pages/Thirteen'
 import { Router, useRouter } from './router'
-import { ROUTES, type Path } from './routes'
+import { isPath, type Path } from './routes'
 
 const PAGES: Record<Path, () => React.JSX.Element> = {
   '/': Home,
@@ -20,22 +20,20 @@ const PAGES: Record<Path, () => React.JSX.Element> = {
   '/puzzles/magnet-tiles': MagnetTiles,
 }
 
-const isPath = (path: string): path is Path => Object.hasOwn(ROUTES, path)
-
 function Routes() {
   const { path } = useRouter()
-  const known = isPath(path)
-  const Page = known ? PAGES[path] : NotFound
+  const Page = isPath(path) ? PAGES[path] : NotFound
   return (
-    <Layout title={known ? ROUTES[path] : 'Page not found'}>
+    <Layout>
       <Page />
     </Layout>
   )
 }
 
-export default function App() {
+/** `initialPath` is for prerendering, where there is no address bar to read. */
+export default function App({ initialPath }: { initialPath?: string }) {
   return (
-    <Router>
+    <Router initialPath={initialPath}>
       <Routes />
     </Router>
   )

@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-## Accessibility tests
+## Tests
 
 ```bash
 npx playwright install chromium # once
@@ -22,7 +22,10 @@ These run in CI on every pull request, against the production build:
 
 - `tests/a11y.spec.ts` checks every page in `src/routes.ts` with [axe](https://github.com/dequelabs/axe-core) (WCAG 2.2 A to AAA) in both themes, and at 320px wide.
 - `tests/keyboard.spec.ts` checks what axe can't: keyboard focus, announcements and ways to operate the controls.
+- `tests/seo.spec.ts` checks that every page is served with its own content and metadata without JavaScript, and is in the sitemap.
 
 `npm run lint` also applies the `jsx-a11y` rules. None of this replaces trying new features with a keyboard and a screen reader.
 
-`npm run build` outputs to `dist/`, which the Pages workflow deploys to https://tristanhessell.github.io/personal-website/ on every push to `main`.
+`npm run build` outputs to `dist/`, with an HTML file for each page in `src/routes.ts` and a `sitemap.xml`. Anything that depends on the visitor's date or browser goes inside `<BrowserOnly>`, which leaves it out of those files.
+
+The Pages workflow deploys `dist/` to https://tristanhessell.github.io/personal-website/ on every push to `main`.

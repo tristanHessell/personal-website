@@ -21,8 +21,10 @@ function currentPath(): string {
 type RouterValue = { path: string; navigate: (to: string) => void }
 const RouterContext = createContext<RouterValue | null>(null)
 
-export function Router({ children }: { children: ReactNode }) {
-  const [path, setPath] = useState(currentPath)
+type RouterProps = { initialPath?: string; children: ReactNode }
+
+export function Router({ initialPath, children }: RouterProps) {
+  const [path, setPath] = useState(() => initialPath ?? currentPath())
 
   useEffect(() => {
     const onPop = () => setPath(currentPath())

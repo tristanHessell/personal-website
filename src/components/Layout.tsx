@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { updateHead } from '../head'
 import { Link, useRouter } from '../router'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -12,22 +13,22 @@ const NAV = [
   { to: '/puzzles', label: 'Puzzles' },
 ]
 
-export function Layout({ title, children }: { title: string; children: ReactNode }) {
+export function Layout({ children }: { children: ReactNode }) {
   const { path } = useRouter()
   const mainRef = useRef<HTMLElement>(null)
   const firstRender = useRef(true)
 
-  // On client-side navigation: update the document title and move focus to
+  // On client-side navigation: update the title and other head tags, and move focus to
   // the new page's main content so screen reader and keyboard users know the
   // page changed (browsers do this for full page loads, not for SPAs).
   useEffect(() => {
-    document.title = title === 'Home' ? 'Tristan Hessell' : `${title} – Tristan Hessell`
+    updateHead(path)
     if (firstRender.current) {
       firstRender.current = false
       return
     }
     mainRef.current?.focus()
-  }, [path, title])
+  }, [path])
 
   return (
     <>

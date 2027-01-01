@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { BrowserOnly } from '../components/BrowserOnly'
 import { DayPicker } from '../components/DayPicker'
 import { dayValue } from '../date'
 import { createBoard, type Board, type BoardStatus } from '../puzzles/magnet-tiles/board'
@@ -58,59 +59,65 @@ export function MagnetTiles() {
 
       <section aria-labelledby="magnet-day">
         <h2 id="magnet-day" aria-live="polite">
-          {fmt.format(date)}
-          {/* The space keeps screen readers from running the two together. */}{' '}
-          {isToday && <span className="day-badge">Today</span>}
+          <BrowserOnly fallback="Today's board">
+            {fmt.format(date)}
+            {/* The space keeps screen readers from running the two together. */}{' '}
+            {isToday && <span className="day-badge">Today</span>}
+          </BrowserOnly>
         </h2>
         <p>
           The date sets where the tiles start, so everyone gets the same board
           for the same day. Pick today or any earlier day to play its board.
         </p>
-        <DayPicker date={date} today={today} onChange={setDate} />
-        <div ref={stageRef} className="magnet-stage" role="group" aria-label="Board" />
-        <p className="magnet-status" role="status">
-          {statusText(status, isToday)}
-        </p>
-        <p className="visually-hidden" role="status">
-          {status.news}
-        </p>
-        <div className="actions">
-          {/* A way to move tiles without dragging or a keyboard (WCAG 2.5.7). */}
-          <div className="magnet-dirs" role="group" aria-label="Move selected tiles">
-            {ALL_DIRS.map((dir) => (
-              <button
-                key={dir}
-                type="button"
-                className="button button-secondary"
-                aria-label={`Move ${dir}`}
-                onClick={() => boardRef.current?.move(dir)}
-                aria-disabled={!status.legal.includes(dir)}
-              >
-                {ARROWS[dir]}
-              </button>
-            ))}
+        <BrowserOnly
+          fallback={<p>The board is drawn in your browser, so it needs JavaScript.</p>}
+        >
+          <DayPicker date={date} today={today} onChange={setDate} />
+          <div ref={stageRef} className="magnet-stage" role="group" aria-label="Board" />
+          <p className="magnet-status" role="status">
+            {statusText(status, isToday)}
+          </p>
+          <p className="visually-hidden" role="status">
+            {status.news}
+          </p>
+          <div className="actions">
+            {/* A way to move tiles without dragging or a keyboard (WCAG 2.5.7). */}
+            <div className="magnet-dirs" role="group" aria-label="Move selected tiles">
+              {ALL_DIRS.map((dir) => (
+                <button
+                  key={dir}
+                  type="button"
+                  className="button button-secondary"
+                  aria-label={`Move ${dir}`}
+                  onClick={() => boardRef.current?.move(dir)}
+                  aria-disabled={!status.legal.includes(dir)}
+                >
+                  {ARROWS[dir]}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => boardRef.current?.undo()}
+              aria-disabled={status.moves === 0}
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => boardRef.current?.restart()}
+              aria-disabled={status.moves === 0}
+            >
+              Restart
+            </button>
+            <div className="magnet-moves">
+              <span>Moves: {status.moves}</span>
+              {best !== null && <span>Best: {best}</span>}
+            </div>
           </div>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => boardRef.current?.undo()}
-            aria-disabled={status.moves === 0}
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => boardRef.current?.restart()}
-            aria-disabled={status.moves === 0}
-          >
-            Restart
-          </button>
-          <div className="magnet-moves">
-            <span>Moves: {status.moves}</span>
-            {best !== null && <span>Best: {best}</span>}
-          </div>
-        </div>
+        </BrowserOnly>
       </section>
 
       <section className="prose" aria-labelledby="magnet-how">
