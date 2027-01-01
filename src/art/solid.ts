@@ -29,6 +29,16 @@ type Model = {
   faces: (t: number, eye: Vec) => Face[]
 }
 
+/** How a day's model is drawn, whichever model it is. */
+type Look = {
+  finish: 'solid' | 'mosaic' | 'glass' | 'wireframe'
+  what: string
+  /** Towards the light, in camera space: always above and behind the viewer. */
+  light: Vec
+  /** Strength of the highlights, from 0 (matte) to about 0.6 (glossy). */
+  gloss: number
+}
+
 /** Distance from the camera to the centre of the scene. */
 const EYE = 4.5
 const TAU = Math.PI * 2
@@ -45,8 +55,6 @@ const cross = (a: Vec, b: Vec): Vec => [
 function normalise(a: Vec): Vec {
   return scale(a, 1 / (Math.hypot(...a) || 1))
 }
-/** Towards the light, in camera space: above, to the left and behind the viewer. */
-const LIGHT = normalise([-0.5, 0.75, 0.65])
 const middle = (pts: Vec[]) => scale(pts.reduce(add), 1 / pts.length)
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
   a[0] + (b[0] - a[0]) * k,
@@ -72,6 +80,8 @@ function toRgb(ctx: CanvasRenderingContext2D, colour: string): Rgb {
   return [n >> 16, (n >> 8) & 255, n & 255]
 }
 
+const css = (c: Rgb) => `rgb(${c.map((v) => Math.min(255, Math.round(v))).join(' ')})`
+
 /** A colour from a smooth loop through `colours`; `k` wraps every 1. */
 function gradient(colours: Rgb[], k: number): Rgb {
   const x = (k - Math.floor(k)) * colours.length
@@ -79,43 +89,60 @@ function gradient(colours: Rgb[], k: number): Rgb {
   return mix(colours[i], colours[(i + 1) % colours.length], x - Math.floor(x))
 }
 
-function paint(ctx: CanvasRenderingContext2D, s: number, bg: Rgb, model: Model, t: number) {
+function makeLook(r: Rand): Look {
+  const light = normalise([(r() - 0.5) * 2, 0.35 + r() * 0.6, 0.65])
+  const gloss = r() * 0.6
+  const k = r()
+  if (k < 0.2) return { finish: 'mosaic', what: 'pieced together like a mosaic', light, gloss }
+  if (k < 0.4) return { finish: 'glass', what: 'made of tinted glass', light, gloss }
+  if (k < 0.6) return { finish: 'wireframe', what: 'drawn as a wireframe', light, gloss }
+  return { finish: 'solid', what: `with a ${gloss < 0.2 ? 'matte' : gloss < 0.4 ? 'satin' : 'glossy'} finish`, light, gloss }
+}
+
+function paint(ctx: CanvasRenderingContext2D, s: number, bg: Rgb, model: Model, look: Look, t: number) {
+  const { finish, light, gloss } = look
   const { yaw, pitch } = model.camera(t)
   const toCamera = (v: Vec) => rotateX(rotateY(v, yaw), pitch)
   const eye = rotateY(rotateX([0, 0, EYE], -pitch), -yaw)
 
-  const visible: { pts: Vec[]; colour: Rgb; depth: number }[] = []
+  const visible: { pts: Vec[]; colour: Rgb; depth: number; back: boolean }[] = []
   for (const { pts, colour, inside, sortBy } of model.faces(t, eye)) {
     const mid = middle(pts)
     // From the diagonals, so quads with two corners in one place still work.
     let normal = normalise(cross(sub(pts[2], pts[0]), sub(pts[3] ?? pts[0], pts[1])))
     if (dot(normal, sub(mid, inside)) < 0) normal = scale(normal, -1)
     const toEye = normalise(sub(eye, mid))
-    if (dot(normal, toEye) <= 0) continue
+    const back = dot(normal, toEye) <= 0
+    // The far side only shows through glass.
+    if (back && finish !== 'glass') continue
+    if (back) normal = scale(normal, -1)
 
     const n = toCamera(normal)
-    const diffuse = Math.max(0, dot(n, LIGHT))
-    const shine = Math.max(0, dot(n, normalise(add(LIGHT, toCamera(toEye))))) ** 30
-    const lit = mix(scale(colour, 0.45 + 0.65 * diffuse), [255, 255, 255], shine * 0.45)
+    const diffuse = Math.max(0, dot(n, light))
+    const shine = Math.max(0, dot(n, normalise(add(light, toCamera(toEye))))) ** 30
+    const lit = mix(scale(colour, 0.45 + 0.65 * diffuse), [255, 255, 255], shine * gloss)
     // Distant faces fade a little into the background.
     const far = Math.hypot(...sub(eye, mid))
     const haze = Math.min(0.5, Math.max(0, (far - EYE + 0.5) * 0.3))
     visible.push({
       pts: pts.map(toCamera),
       colour: mix(lit, bg, haze),
+      back,
       depth: sortBy ? Math.hypot(...sub(eye, sortBy)) : far,
     })
   }
-  visible.sort((a, b) => b.depth - a.depth)
+  visible.sort((a, b) => b.depth - a.depth || Number(b.back) - Number(a.back))
 
-  ctx.fillStyle = `rgb(${bg.join(' ')})`
+  ctx.fillStyle = css(bg)
   ctx.fillRect(0, 0, s, s)
-  ctx.lineWidth = 0.75
+  ctx.lineWidth = finish === 'solid' ? 0.75 : 1
+  ctx.globalAlpha = finish === 'glass' ? 0.6 : 1
   ctx.lineJoin = 'round'
   for (const { pts, colour } of visible) {
-    ctx.fillStyle = `rgb(${colour.map((c) => Math.min(255, Math.round(c))).join(' ')})`
-    // Outlined in its own colour to hide hairline gaps between faces.
-    ctx.strokeStyle = ctx.fillStyle
+    // Wireframes are filled with nearly the background, to hide the lines behind.
+    ctx.fillStyle = css(finish === 'wireframe' ? mix(bg, colour, 0.12) : colour)
+    // Solid faces are outlined in their own colour to hide hairline gaps between them.
+    ctx.strokeStyle = css(finish === 'mosaic' ? bg : colour)
     ctx.beginPath()
     for (const [x, y, z] of pts) {
       const k = (s * 0.4 * EYE) / (EYE - z)
@@ -123,8 +150,9 @@ function paint(ctx: CanvasRenderingContext2D, s: number, bg: Rgb, model: Model, 
     }
     ctx.closePath()
     ctx.fill()
-    ctx.stroke()
+    if (finish !== 'glass') ctx.stroke()
   }
+  ctx.globalAlpha = 1
 }
 
 /** A box standing on `base` (the middle of its underside), turned by `turn` about the y axis. */
@@ -215,13 +243,30 @@ const SOLIDS: { name: string; faces: Vec[][] }[] = (
   faces: faces.map((f) => [...f].map((i) => normalise(corners[parseInt(i, 12)]))),
 }))
 
-/** A slow turntable: a random direction and speed, looking down by roughly `pitch`. */
-function turntable(r: Rand, pitch: number) {
-  const speed = (r() < 0.5 ? -1 : 1) * (0.00012 + r() * 0.00018)
+/**
+ * A slow camera move, looking down by roughly `pitch`: circling at a random
+ * speed or swaying from side to side, while rising and sinking a little or a lot.
+ */
+function cameraMove(r: Rand, pitch: number) {
+  const speed = (r() < 0.5 ? -1 : 1) * (0.0001 + r() * 0.00025)
   const start = r() * TAU
   const tilt = pitch + (r() - 0.5) * 0.3
-  return (t: number): Camera => ({ yaw: start + t * speed, pitch: tilt + Math.sin(t * 0.0002) * 0.1 })
+  const sways = r() < 0.3
+  const bob = 0.05 + r() * 0.2
+  const bobSpeed = 0.00015 + r() * 0.0002
+  return (t: number): Camera => ({
+    yaw: start + (sways ? 1.2 * Math.sin(t * speed) : t * speed),
+    pitch: tilt + Math.sin(t * bobSpeed) * bob,
+  })
 }
+
+/** A face that shows from both sides, like paper. */
+const paper = (pts: Vec[], colour: Rgb, eye: Vec): Face => ({
+  pts,
+  colour,
+  // Always on the far side from the camera.
+  inside: sub(scale(middle(pts), 2), eye),
+})
 
 const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
   {
@@ -247,7 +292,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
       )
       return {
         what: `A single tube tied into a knot that winds ${p} times around and ${q} times through a ring, slowly turning as colour flows along it`,
-        camera: turntable(r, 0.9),
+        camera: cameraMove(r, 0.9),
         faces: (t) =>
           quads.map(({ i, pts, inside }) => ({ pts, inside, colour: gradient(colours, i / LENGTH + t * flow) })),
       }
@@ -266,8 +311,8 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
         w: 0.0008 + r() * 0.0008,
       }))
       return {
-        what: `A ${n} by ${n} field of square columns rising and sinking as ripples spread through it, seen from a circling viewpoint`,
-        camera: turntable(r, 0.65),
+        what: `A ${n} by ${n} field of square columns rising and sinking as ripples spread through it`,
+        camera: cameraMove(r, 0.65),
         faces: (t, eye) =>
           Array.from({ length: n * n }, (_, i) => {
             const x = ((i % n) + 0.5) * cell - 0.75
@@ -294,7 +339,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
       const grid = sphere(28, COLS)
       return {
         what: 'A floating orb whose surface swells and dips like slow liquid, its colours following the hills and hollows',
-        camera: turntable(r, 0.35),
+        camera: cameraMove(r, 0.35),
         faces(t) {
           const surface = grid.map((row) =>
             row.map((v) => {
@@ -338,7 +383,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
       }
       return {
         what: `A cloud of ${bodies.length} ${name} floating in space, each tumbling on its own while the whole cloud turns and breathes`,
-        camera: turntable(r, 0.3),
+        camera: cameraMove(r, 0.3),
         faces: (t) =>
           bodies.flatMap(({ at, size, colour, spinX, spinY, phase }) => {
             const centre = scale(at, 1.06 + 0.06 * Math.sin(t * 0.0005))
@@ -361,7 +406,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
       const phase = r() * TAU
       return {
         what: `A tower of ${floors} square slabs twisting one way and then the other, like a wrung-out stack of cards`,
-        camera: turntable(r, 0.4),
+        camera: cameraMove(r, 0.4),
         faces: (t, eye) =>
           Array.from({ length: floors }, (_, i) => {
             const k = i / (floors - 1)
@@ -390,7 +435,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
       const STEPS = 60
       return {
         what: `${strands === 2 ? 'Two' : 'Three'} strands coiled around each other and joined by ${rungs} sets of rungs, winding tighter and looser like a spring`,
-        camera: turntable(r, 0.3),
+        camera: cameraMove(r, 0.3),
         faces(t) {
           const coil = turns * (1 + 0.35 * Math.sin(t * speed))
           const point = (k: number, strand: number, d: number): Vec => {
@@ -439,7 +484,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
       })
       return {
         what: `${n} rings nested inside one another, each tipping over at its own pace like a gyroscope`,
-        camera: turntable(r, 0.4),
+        camera: cameraMove(r, 0.4),
         faces: (t) =>
           rings.flatMap(({ quads, colour, speed, phase, axis }) => {
             const place = (v: Vec) => rotateY(rotateX(v, phase + t * speed), axis)
@@ -463,7 +508,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
       const FLOOR = -0.62
       return {
         what: 'A square block of landscape whose hills and valleys roll past like a slow swell, coloured by height',
-        camera: turntable(r, 0.65),
+        camera: cameraMove(r, 0.65),
         faces(t, eye) {
           const land = Array.from({ length: N + 1 }, (_, i) =>
             Array.from({ length: N + 1 }, (_, j) => {
@@ -537,7 +582,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
       })
       return {
         what: `A ball bristling with ${n} spikes that stretch and shrink as waves pass over it, like a sea urchin in a current`,
-        camera: turntable(r, 0.3),
+        camera: cameraMove(r, 0.3),
         faces: (t) => [
           ...body,
           ...spikes.flatMap(({ dir, foot }) => {
@@ -567,7 +612,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
       })
       return {
         what: `${n ** 3} cubes in a ${n} by ${n} by ${n} lattice, growing and shrinking as waves ${radial ? 'spread out from its centre' : 'sweep through it'}`,
-        camera: turntable(r, 0.5),
+        camera: cameraMove(r, 0.5),
         faces: (t) =>
           cells.flatMap((c) => {
             // From 0 to 1.
@@ -591,7 +636,7 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
       const sided = halfTwists % 2 ? 'so it has only one side' : 'so its two sides never meet'
       return {
         what: `A ribbon joined into a loop with ${halfTwists} half ${halfTwists === 1 ? 'twist' : 'twists'}, ${sided}, endlessly rolling through itself`,
-        camera: turntable(r, 0.7),
+        camera: cameraMove(r, 0.7),
         faces(t, eye) {
           const point = (i: number, j: number): Vec => {
             const a = (i / STEPS) * TAU
@@ -604,11 +649,106 @@ const MODELS: { name: string; init: (r: Rand, colours: Rgb[]) => Model }[] = [
             const i = Math.floor(k / ACROSS)
             const j = k % ACROSS
             const pts = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)]
-            const mid = middle(pts)
-            // Behind the face from wherever it's seen, as both sides of a ribbon show.
-            return { pts, colour: gradient(colours, i / STEPS + t * 0.00005), inside: sub(scale(mid, 2), eye) }
+            return paper(pts, gradient(colours, i / STEPS + t * 0.00005), eye)
           })
         },
+      }
+    },
+  },
+  {
+    name: 'Opening flower',
+    init(r, colours) {
+      const layers = 2 + Math.floor(r() * 3)
+      const petals = 5 + Math.floor(r() * 5)
+      const width = (1.1 + r() * 0.7) / petals
+      const curl = 0.5 + r() * 0.9
+      const speed = 0.0004 + r() * 0.0004
+      const LONG = 9
+      const WIDE = 4
+      const COLS = 12
+      const BASE = -0.5
+      const seeds = sphere(8, COLS).map((row) => row.map((v) => add(scale(v, 0.13), [0, BASE + 0.1, 0])))
+      const heart = seeds.slice(1).flatMap((row, i) =>
+        row.map((pt, j): Face => {
+          const k = (j + 1) % COLS
+          return { pts: [pt, row[k], seeds[i][k], seeds[i][j]], colour: colours[1], inside: [0, BASE + 0.1, 0] }
+        }),
+      )
+      return {
+        what: `A flower with ${layers} layers of ${petals} petals, slowly opening and closing as if breathing`,
+        camera: cameraMove(r, 0.75),
+        faces(t, eye) {
+          const faces = [...heart]
+          for (let layer = 0; layer < layers; layer++) {
+            // From near 0 for the inner layer to 1 for the outer one.
+            const outer = (layer + 1) / layers
+            const open = 0.25 + outer * 0.55 + 0.3 * Math.sin(t * speed - layer * 0.5)
+            const length = 0.75 + outer * 0.5
+            // Follow the petal outwards from its base as it leans over.
+            let d = 0.06
+            let y = BASE
+            const rows = Array.from({ length: LONG + 1 }, (_, i) => {
+              const k = i / LONG
+              const half = (0.15 + 0.85 * Math.sin(Math.PI * k ** 0.8)) * width * length * (k === 1 ? 0 : 1)
+              const row = Array.from({ length: WIDE + 1 }, (_, j): Vec => {
+                const across = (j / WIDE) * 2 - 1
+                return [d, y + across * across * half * 0.35, across * half * 1.6]
+              })
+              const lean = open * (0.5 + curl * k)
+              d += (Math.sin(lean) * length) / LONG
+              y += (Math.cos(lean) * length) / LONG
+              return row
+            })
+            for (let p = 0; p < petals; p++) {
+              const turn = ((p + layer / 2) / petals) * TAU
+              const placed = rows.map((row) => row.map((v) => rotateY(v, turn)))
+              for (let i = 0; i < LONG; i++) {
+                const colour = gradient(colours, outer * 0.5 + (i / LONG) * 0.3)
+                for (let j = 0; j < WIDE; j++) {
+                  const pts = [placed[i][j], placed[i + 1][j], placed[i + 1][j + 1], placed[i][j + 1]]
+                  faces.push(paper(pts, colour, eye))
+                }
+              }
+            }
+          }
+          return faces
+        },
+      }
+    },
+  },
+  {
+    name: 'Paper birds',
+    init(r, colours) {
+      const n = 14 + Math.floor(r() * 30)
+      const way = r() < 0.5 ? -1 : 1
+      const birds = Array.from({ length: n }, () => ({
+        d: 0.25 + Math.sqrt(r()) * 0.7,
+        y: (r() - 0.5) * 1.3,
+        start: r() * TAU,
+        speed: way * (0.0002 + r() * 0.0002),
+        size: 0.18 + r() * 0.14,
+        flap: 0.004 + r() * 0.003,
+        colour: pick(r, colours),
+      }))
+      return {
+        what: `A flock of ${n} folded paper birds wheeling around together, flapping as they rise and dip`,
+        camera: cameraMove(r, 0.3),
+        faces: (t, eye) =>
+          birds.flatMap(({ d, y, start, speed, size, flap, colour }) => {
+            const a = start + t * speed
+            const lift = 0.15 + 0.5 * Math.sin(t * flap + start)
+            const at = rotateY([d, y + 0.08 * Math.sin(t * 0.0008 + start), 0], a)
+            // Beaks point along -z, the way a bird moves when it circles anticlockwise.
+            const shapes: Vec[][] = [
+              [[0, 0, -0.35], [0, 0, 0.4], [1, lift, 0.25]],
+              [[0, 0, -0.35], [0, 0, 0.4], [-1, lift, 0.25]],
+              [[0, 0.05, -0.85], [0, -0.28, 0], [0, 0, 0.45]],
+              [[0, 0, 0.3], [0.25, 0.12, 0.85], [-0.25, 0.12, 0.85]],
+            ]
+            return shapes.map((shape) =>
+              paper(shape.map((v) => add(at, rotateY(scale(v, size), way > 0 ? a : a + Math.PI))), colour, eye),
+            )
+          }),
       }
     },
   },
@@ -619,7 +759,12 @@ const MOTIONS: Motion[] = MODELS.map(({ name, init }) => ({
   init(ctx, s, r, p: Palette) {
     const model = init(r, p.colors.map((c) => toRgb(ctx, c)))
     const bg = toRgb(ctx, p.bg)
-    return { what: model.what, stateless: true, step: (t) => paint(ctx, s, bg, model, t) }
+    const look = makeLook(r)
+    return {
+      what: `${model.what}, ${look.what}`,
+      stateless: true,
+      step: (t) => paint(ctx, s, bg, model, look, t),
+    }
   },
 }))
 
