@@ -345,6 +345,8 @@ main {
 }
 .site-icon {
   flex: none;
+  fill: var(--on-accent);
+  background: var(--accent);
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 19%;
