@@ -75,7 +75,7 @@ input { color: var(--text); background: var(--surface); border: 2px solid var(--
 
 Each variable holds both values, as `light-dark(light, dark)`. The browser picks one from `color-scheme`, which follows the visitor's system until they use the theme switch. That sets `data-theme` on `<html>` and saves the choice as `theme` in `localStorage`. Both sites have the same address, so a choice saved on one applies to the other.
 
-Changing theme fades the page from one to the other, unless the visitor prefers reduced motion.
+Changing theme fades the page from one to the other after a slight delay, unless the visitor prefers reduced motion.
 
 ## Colours outside the themes
 

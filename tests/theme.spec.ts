@@ -25,6 +25,24 @@ test('the theme switch fades between the themes', async ({ page }) => {
   expect(seen.filter((c) => c !== LIGHT && c !== DARK).length).toBeGreaterThan(0)
 })
 
+test('the colours wait briefly before fading, but the switch moves at once', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('./')
+  const delays = await page.evaluate(async () => {
+    document.querySelector<HTMLElement>('.theme-toggle')!.click()
+    while (document.documentElement.dataset.theme !== 'dark') {
+      await new Promise(requestAnimationFrame)
+    }
+    const delayOf = (property: string) =>
+      document
+        .getAnimations()
+        .find((a) => a instanceof CSSTransition && a.transitionProperty === property)
+        ?.effect?.getTiming().delay
+    return { colours: delayOf('--bg'), thumb: delayOf('transform') }
+  })
+  expect(delays).toEqual({ colours: 150, thumb: 0 })
+})
+
 test('the theme switch does not fade with reduced motion', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
   await page.goto('./')

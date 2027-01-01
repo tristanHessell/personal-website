@@ -70,6 +70,7 @@
   --measure: 70ch;
   --radius: 0.5rem;
   --theme-fade: 0s;
+  --theme-delay: 0s;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -89,12 +90,15 @@
 ::view-transition-old(*),
 ::view-transition-new(*) {
   animation-duration: var(--theme-fade);
+  animation-delay: var(--theme-delay);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   :root {
     --theme-fade: 0.4s;
-    transition: var(--theme-fade) ease;
+    /* The switch itself moves straight away, and the colours follow. */
+    --theme-delay: 0.15s;
+    transition: var(--theme-fade) ease var(--theme-delay);
     transition-property:
       --bg, --text, --muted, --accent, --rule, --control, --on-accent, --surface, --accent-hover;
   }
