@@ -25,7 +25,7 @@ export const ROUTES = {
       "Small things Tristan Hessell has built for fun, including a voice changer and charts of Star Trek's alien species.",
   },
   '/projects/13': {
-    title: '13',
+    title: '13: say it like Anthony Hudson',
     description:
       'Say "thirteen" into your microphone and hear it reshaped to sound like Anthony Hudson shouting "13". Runs entirely in your browser.',
   },

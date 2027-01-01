@@ -5,6 +5,9 @@ import { ROUTES } from '../src/routes.ts'
 
 const SITE = 'https://tristanhessell.github.io'
 
+const fullTitle = (path: string, title: string) =>
+  path === '/' ? 'Tristan Hessell – Software developer' : `${title} – Tristan Hessell`
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false })
 
@@ -12,7 +15,7 @@ test.describe('without JavaScript', () => {
     test(`${path} is served with its own content and metadata`, async ({ page }) => {
       const response = await page.goto(`.${path}`)
       expect(response?.status()).toBe(200)
-      await expect(page).toHaveTitle(path === '/' ? 'Tristan Hessell' : `${title} – Tristan Hessell`)
+      await expect(page).toHaveTitle(fullTitle(path, title))
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
       await expect(page.getByRole('main').getByRole('paragraph').first()).toBeVisible()
       await expect(page.getByRole('navigation').getByRole('link')).not.toHaveCount(0)
@@ -22,6 +25,7 @@ test.describe('without JavaScript', () => {
       await expect(head.locator('link[rel="canonical"]')).toHaveAttribute('href', SITE + path)
       await expect(head.locator('meta[property="og:url"]')).toHaveAttribute('content', SITE + path)
       await expect(head.locator('meta[property="og:description"]')).toHaveAttribute('content', description)
+      await expect(head.locator('meta[property="og:image"]')).toHaveAttribute('content', `${SITE}/preview.png`)
     })
   }
 
@@ -88,7 +92,20 @@ test('addresses from before the move redirect to the same page', async ({ page }
       const response = await page.goto(old)
       expect(response?.status()).toBe(200)
       await page.waitForURL((url) => url.pathname === path)
-      await expect(page).toHaveTitle(path === '/' ? 'Tristan Hessell' : `${title} – Tristan Hessell`)
+      await expect(page).toHaveTitle(fullTitle(path, title))
     }
   }
+})
+
+test('the link preview image exists at the size the metadata gives', async ({ page }) => {
+  await page.goto('./')
+  const size = await page.evaluate(async () => {
+    const img = new Image()
+    img.src = '/preview.png'
+    await img.decode()
+    return [img.naturalWidth, img.naturalHeight].map(String)
+  })
+  const given = (name: string) =>
+    page.locator(`meta[property="og:image:${name}"]`).getAttribute('content')
+  expect(size).toEqual([await given('width'), await given('height')])
 })
