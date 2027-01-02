@@ -241,6 +241,7 @@ main:focus {
 /* 44×44px minimum target size (WCAG 2.5.5 AAA) */
 .nav-list a,
 .social-links a,
+.menu-button,
 .theme-toggle,
 .button {
   min-height: 2.75rem;
@@ -263,6 +264,60 @@ main:focus {
   text-decoration: underline;
   text-decoration-thickness: 0.15em;
   font-weight: 700;
+}
+
+/* On phones the links are in a menu that opens below the header's one row. */
+.menu-button {
+  margin-inline: -0.25rem; /* the icon is narrower than the button */
+  padding: 0;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.menu-button:hover {
+  color: var(--accent);
+}
+@media (width >= 48rem) {
+  .menu-button {
+    display: none;
+  }
+}
+@media (width < 48rem) {
+  .header-inner {
+    column-gap: 0.5rem;
+  }
+  .site-name {
+    font-size: 1.125rem;
+  }
+  /* Makes the button and the links items of the header row, so the links can wrap
+     onto a full-width row of their own. */
+  .main-nav {
+    display: contents;
+  }
+  .nav-list {
+    display: none;
+    order: 1;
+    flex: 1 0 100%;
+    flex-direction: column;
+  }
+  .nav-list.open {
+    display: flex;
+  }
+  .nav-list a {
+    display: flex;
+    justify-content: flex-start;
+  }
+}
+/* The button does nothing without JavaScript, so show the links instead. */
+@media (width < 48rem) and (scripting: none) {
+  .menu-button {
+    display: none;
+  }
+  .nav-list {
+    display: flex;
+    flex-flow: row wrap;
+  }
 }
 
 .theme-toggle {

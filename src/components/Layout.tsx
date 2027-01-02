@@ -2,25 +2,10 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { updateHead } from '../head'
 import { Link, useRouter } from '../router'
 import { Face } from './Face'
-import { NewTabIcon } from './NewTabIcon'
+import { MainNav } from './MainNav'
 import { ThemeToggle } from './ThemeToggle'
 
 const YEAR = new Date().getFullYear()
-
-type NavItem = { label: string } & (
-  | { to: string } // page on this site
-  | { href: string } // separate site, opened in a new tab
-)
-
-const NAV: NavItem[] = [
-  { to: '/', label: 'Home' },
-  { to: '/about', label: 'About' },
-  { href: 'https://tristanhessell.github.io/resume/', label: 'Resume' },
-  { to: '/thoughts', label: 'Thoughts' },
-  { to: '/art', label: 'Art' },
-  { to: '/projects', label: 'Projects' },
-  { to: '/puzzles', label: 'Puzzles' },
-]
 
 export function Layout({ children }: { children: ReactNode }) {
   const { path } = useRouter()
@@ -50,22 +35,8 @@ export function Layout({ children }: { children: ReactNode }) {
             <Face className="site-icon" />
             Tristan Hessell
           </Link>
-          <nav aria-label="Main">
-            <ul className="nav-list">
-              {NAV.map((item) => (
-                <li key={item.label}>
-                  {'to' in item ? (
-                    <Link to={item.to}>{item.label}</Link>
-                  ) : (
-                    <a href={item.href} target="_blank" rel="noopener">
-                      {item.label}
-                      <NewTabIcon />
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </nav>
+          {/* A new one for each page, so its menu also closes on back and forward. */}
+          <MainNav key={path} />
           <ThemeToggle />
         </div>
       </header>

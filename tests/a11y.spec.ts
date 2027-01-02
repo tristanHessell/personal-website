@@ -48,6 +48,13 @@ for (const path of PAGES) {
   })
 }
 
+test('has no axe violations with the phone menu open', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await expectNoViolations(page)
+})
+
 test('has no axe violations once content is revealed or changed', async ({ page }) => {
   await page.goto('./about')
   await page.getByRole('button', { name: 'Show email address' }).click()
