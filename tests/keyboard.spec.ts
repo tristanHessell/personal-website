@@ -41,7 +41,7 @@ test('projects on other sites open in a new tab and say so', async ({ page }) =>
 test('the resume link comes before Art and opens in a new tab', async ({ page }) => {
   await page.goto('./')
   const links = page.getByRole('navigation').getByRole('link')
-  await expect(links).toHaveText(['Home', 'About', /^Resume/, 'Art', 'Projects', 'Puzzles'])
+  await expect(links).toHaveText(['Home', 'About', /^Resume/, 'Thoughts', 'Art', 'Projects', 'Puzzles'])
   const resume = links.filter({ hasText: 'Resume' })
   await expect(resume).toHaveAccessibleName('Resume (opens in a new tab)')
   await expect(resume).toHaveAttribute('href', 'https://tristanhessell.github.io/resume/')

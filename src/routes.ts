@@ -1,9 +1,7 @@
-/**
- * Every page's path, title and description. The build writes an HTML file and a
- * sitemap entry for each of these, and the tests visit them all, so a page
- * added here needs nothing else.
- */
-export const ROUTES = {
+import { thoughtPath, THOUGHTS } from './thoughts.ts'
+
+/** Every page except the individual thoughts, which are listed in thoughts.ts. */
+const PAGES = {
   '/': {
     title: 'Home',
     description:
@@ -29,6 +27,11 @@ export const ROUTES = {
     description:
       'Say "thirteen" into your microphone and hear it reshaped to sound like Anthony Hudson shouting "13". Runs entirely in your browser.',
   },
+  '/thoughts': {
+    title: 'Thoughts',
+    description:
+      'What Tristan Hessell thinks about programming, agent-driven development, managing teams and other parts of building software.',
+  },
   '/puzzles': {
     title: 'Puzzles',
     description: 'Small puzzles to play in your browser, with a new board every day.',
@@ -40,6 +43,18 @@ export const ROUTES = {
   },
 } as const
 
-export type Path = keyof typeof ROUTES
+export type PagePath = keyof typeof PAGES
+export type Path = PagePath | ReturnType<typeof thoughtPath>
 
+/**
+ * Every page's path, title and description. The build writes an HTML file and a
+ * sitemap entry for each of these, and the tests visit them all, so a page
+ * added here needs nothing else.
+ */
+export const ROUTES: Record<Path, { title: string; description: string }> = {
+  ...PAGES,
+  ...Object.fromEntries(THOUGHTS.map((t) => [thoughtPath(t), t])),
+}
+
+export const isPagePath = (path: string): path is PagePath => Object.hasOwn(PAGES, path)
 export const isPath = (path: string): path is Path => Object.hasOwn(ROUTES, path)

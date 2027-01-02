@@ -548,6 +548,34 @@ audio {
   margin-inline-start: 0.3em;
 }
 
+/* Thoughts */
+.thought-meta {
+  color: var(--muted);
+  font-size: 1rem;
+}
+.prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.prose pre {
+  margin: 0 0 1rem;
+  padding: 1rem;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.prose pre code {
+  overflow-wrap: normal;
+}
+.prose blockquote {
+  margin: 0 0 1rem;
+  padding-left: 1rem;
+  border-left: 4px solid var(--rule);
+  color: var(--muted);
+}
+
 /* Magnet tiles puzzle. --cell is set from JS and drives every tile size. */
 .magnet-stage {
   display: grid;

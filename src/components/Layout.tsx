@@ -16,6 +16,7 @@ const NAV: NavItem[] = [
   { to: '/', label: 'Home' },
   { to: '/about', label: 'About' },
   { href: 'https://tristanhessell.github.io/resume/', label: 'Resume' },
+  { to: '/thoughts', label: 'Thoughts' },
   { to: '/art', label: 'Art' },
   { to: '/projects', label: 'Projects' },
   { to: '/puzzles', label: 'Puzzles' },
