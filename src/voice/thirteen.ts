@@ -10,7 +10,9 @@
  *  3. line the two up sound by sound (dynamic time warping),
  *  4. rebuild the take pitch-synchronously (PSOLA) with its timing and pitch
  *     curve moved towards the reference's,
- *  5. filter each frame part of the way to the reference's tone and level.
+ *  5. filter each frame part of the way to the reference's tone and level,
+ *     with some breath mixed into the top end,
+ *  6. let the end ring out in a little room echo.
  *
  * With no reference clip loaded, the take is only moved to a typical adult
  * male pitch and length.
@@ -299,9 +301,25 @@ function trackVoice(x: Float32Array, rate: number): Track {
   return { f0, envelopes }
 }
 
+/** Moving average over `reach` frames either side. */
+function smoothOverTime(frames: Float32Array[], reach: number): Float32Array[] {
+  return frames.map((frame, k) => {
+    const near = frames.slice(Math.max(0, k - reach), k + reach + 1)
+    return frame.map((_, b) => near.reduce((s, f) => s + f[b], 0) / near.length)
+  })
+}
+
+/** The most the tone filter may boost or cut, as a natural log of amplitude (12 dB). */
+const MAX_TONE = Math.log(4)
+/** The most one moment's level may move relative to the rest (15 dB). */
+const MAX_LEVEL = Math.log(5.6)
+
 /**
  * Filter every frame of `x` towards the target's envelope: `tone` is how far
  * to move the spectral shape and `level` how far to move the loudness (0-1).
+ * `breath` is how much of the top end of voiced sounds to replace with noise
+ * of the same colour: repeating pitch cycles are otherwise unnaturally
+ * regular up there, which is heard as a robotic buzz.
  */
 function matchEnvelopes(
   x: Float32Array,
@@ -311,11 +329,18 @@ function matchEnvelopes(
   targetAt: Float32Array,
   tone: number,
   level: number,
+  breath: number,
 ): Float32Array {
   const out = new Float32Array(x.length)
   const re = new Float64Array(FFT_SIZE)
   const im = new Float64Array(FFT_SIZE)
   const total = (e: Float32Array) => e.reduce((a, b) => a + b, 1e-9)
+
+  // Work out every frame's filter first, so they can be smoothed over time:
+  // gains that flutter from frame to frame are heard as warbling.
+  const shapes: Float32Array[] = []
+  const levels: Float32Array[] = []
+  const own: Float32Array[] = []
   targetAt.forEach((position, k) => {
     const frame = Math.round(position)
     const wanted = target.envelopes[frame]
@@ -323,14 +348,38 @@ function matchEnvelopes(
     const width = Math.max(envelopeWidth(f0[k]), envelopeWidth(target.f0[frame]))
     const have = smoothSpectrum(re, im, rate, width)
     const loudness = total(wanted) / total(have)
+    own.push(have)
+    shapes.push(
+      have.map((h, b) => clamp(0.5 * tone * Math.log((wanted[b] + 1e-9) / (h + 1e-9) / loudness), -MAX_TONE, MAX_TONE)),
+    )
+    levels.push(Float32Array.of(clamp(0.5 * level * Math.log(loudness), -MAX_LEVEL, MAX_LEVEL)))
+  })
+  const smoothShapes = smoothOverTime(shapes, 4)
+  const smoothLevels = smoothOverTime(levels, 2)
+
+  const noise = x.map(() => Math.random() * 2 - 1)
+  // Mean power of a windowed frame of that noise in each bin.
+  const noisePower = WINDOW / 2 / 3
+  const noiseRe = new Float64Array(FFT_SIZE)
+  const noiseIm = new Float64Array(FFT_SIZE)
+  for (let k = 0; k < targetAt.length; k++) {
+    loadFrame(x, k, re, im)
+    const voiced = f0[k] > 0 && breath > 0
+    if (voiced) loadFrame(noise, k, noiseRe, noiseIm)
     for (let b = 0; b < BINS; b++) {
-      const shape = wanted[b] / (have[b] + 1e-12) / loudness
-      const g = Math.min(30, Math.sqrt(shape ** tone * loudness ** level))
-      re[b] *= g
-      im[b] *= g
+      const hz = (b * rate) / FFT_SIZE
+      // A voice has nothing below its pitch, so anything there is rumble.
+      const rumble = f0[k] ? clamp((hz / f0[k] - 0.4) / 0.4, 0, 1) : 1
+      const g = Math.exp(smoothShapes[k][b] + smoothLevels[k][0]) * rumble
+      // None below 1.5 kHz, rising to the full amount at 6 kHz.
+      const mix = voiced ? breath * clamp((hz - 1500) / 4500, 0, 1) : 0
+      const keep = g * Math.sqrt(1 - mix * mix)
+      const add = mix ? g * mix * Math.sqrt(own[k][b] / noisePower) : 0
+      re[b] = re[b] * keep + noiseRe[b] * add
+      im[b] = im[b] * keep + noiseIm[b] * add
       if (b > 0 && b < BINS - 1) {
-        re[FFT_SIZE - b] *= g
-        im[FFT_SIZE - b] *= g
+        re[FFT_SIZE - b] = re[b]
+        im[FFT_SIZE - b] = -im[b]
       }
     }
     fft(re, im, true)
@@ -339,7 +388,7 @@ function matchEnvelopes(
       const at = start + i
       if (at >= 0 && at < out.length) out[at] += (re[i] * windowShape[i]) / 2
     }
-  })
+  }
   return out
 }
 
@@ -379,43 +428,57 @@ function features({ f0, envelopes }: Track, rate: number): number[][] {
   ])
 }
 
-/** For each target frame, the matching (fractional) source frame. */
+/** Alignment moves as [target frames, source frames]. */
+const STEPS = [
+  [1, 1],
+  [2, 1],
+  [1, 2],
+  [3, 1],
+  [1, 3],
+]
+
+/**
+ * For each target frame, the matching (fractional) source frame. The source
+ * is first stretched evenly to the target's length, then each moment may run
+ * at most three times faster or slower than that. Without a limit, a held
+ * vowel can freeze on one frame and then jump.
+ */
 function align(source: Track, target: Track, rate: number): Float32Array {
   const a = features(target, rate)
-  const b = features(source, rate)
-  const [n, m] = [a.length, b.length]
-  const cost = Array.from({ length: n }, () => new Float64Array(m).fill(Infinity))
-  const step = Array.from({ length: n }, () => new Uint8Array(m))
-  // Holding still in one recording costs extra, which discourages long freezes.
-  const hold = 0.15
+  const own = features(source, rate)
+  const n = a.length
+  const scale = (own.length - 1) / Math.max(1, n - 1)
+  const b = a.map((_, j) => own[Math.round(j * scale)])
+  const cost = a.map(() => new Float64Array(n).fill(Infinity))
+  const step = a.map(() => new Uint8Array(n))
+  const uneven = 0.15
   for (let i = 0; i < n; i++)
-    for (let j = 0; j < m; j++) {
+    for (let j = 0; j < n; j++) {
       const d = Math.sqrt(a[i].reduce((s, v, q) => s + (v - b[j][q]) ** 2, 0))
-      const options = [
-        i && j ? cost[i - 1][j - 1] : i || j ? Infinity : 0,
-        i ? cost[i - 1][j] + hold : Infinity,
-        j ? cost[i][j - 1] + hold : Infinity,
-      ]
-      const best = options.indexOf(Math.min(...options))
-      cost[i][j] = options[best] + d
-      step[i][j] = best
+      if (!i && !j) cost[i][j] = d
+      STEPS.forEach(([di, dj], q) => {
+        if (i < di || j < dj) return
+        // Longer steps count for the frames they cover, so they aren't a shortcut.
+        const c = cost[i - di][j - dj] + (d * (di + dj)) / 2 + uneven * Math.abs(di - dj)
+        if (c < cost[i][j]) {
+          cost[i][j] = c
+          step[i][j] = q
+        }
+      })
     }
-  const sums = new Float64Array(n)
-  const counts = new Float64Array(n)
-  for (let i = n - 1, j = m - 1; i >= 0 && j >= 0; ) {
-    sums[i] += j
-    counts[i]++
-    const s = step[i][j]
-    if (s !== 2) i--
-    if (s !== 1) j--
+  const path = new Float32Array(n)
+  for (let i = n - 1, j = n - 1; i > 0; ) {
+    const [di, dj] = STEPS[step[i][j]]
+    for (let q = 0; q < di; q++) path[i - q] = (j - (dj * q) / di) * scale
+    i -= di
+    j -= dj
   }
-  const path = sums.map((s, i) => s / counts[i])
-  // Smooth out the staircase; a moving average keeps the path monotonic.
-  return Float32Array.from(path, (_, i) => {
+  // Smooth out the steps; a moving average keeps the path monotonic.
+  return path.map((_, i) => {
+    const reach = Math.min(5, i, n - 1 - i)
     let s = 0
-    let c = 0
-    for (let q = Math.max(0, i - 2); q <= Math.min(n - 1, i + 2); q++, c++) s += path[q]
-    return s / c
+    for (let q = i - reach; q <= i + reach; q++) s += path[q]
+    return s / (2 * reach + 1)
   })
 }
 
@@ -453,19 +516,28 @@ function fillGaps(f0: Float32Array): Float32Array {
   })
 }
 
-/** Blend the pitch curves on a musical (log) scale, voiced where the source is. */
+/**
+ * Blend the pitch curves on a musical (log) scale, voiced where the source is.
+ * `height` moves the overall pitch and `shape` the rise and fall around it.
+ */
 function blendPitch(
   source: Float32Array,
   target: Float32Array,
   { sourceAt, targetAt }: Timeline,
-  amount: number,
+  height: number,
+  shape: number,
 ): Float32Array {
   const from = fillGaps(source)
   const to = fillGaps(target)
+  const sourceMid = medianPitch(source)
+  const targetMid = medianPitch(target)
   return sourceAt.map((s, k) => {
     if (!source[Math.round(s)]) return 0
     const own = sampleAt(from, s)
-    return own * ((sampleAt(to, targetAt[k]) || own) / own) ** amount
+    if (!sourceMid || !targetMid) return own
+    const mid = sourceMid * (targetMid / sourceMid) ** height
+    const bend = (own / sourceMid) ** (1 - shape) * (sampleAt(to, targetAt[k]) / targetMid) ** shape
+    return clamp(mid * bend, MIN_PITCH, MAX_PITCH)
   })
 }
 
@@ -528,7 +600,8 @@ function pitchMarks(x: Float32Array, rate: number, f0: Float32Array): Mark[] {
 
 /**
  * Rebuild `x` frame by frame: at output frame k it uses the sound around
- * source frame path[k], repeated at pitch f0[k] (0 = unvoiced).
+ * source frame path[k], repeated at pitch f0[k] (0 = unvoiced). `roughness`
+ * (0-1) varies the cycles slightly, as a strained voice does.
  */
 function resynthesise(
   x: Float32Array,
@@ -537,6 +610,7 @@ function resynthesise(
   f0: Float32Array,
   path: Float32Array,
   length: number,
+  roughness = 0,
 ): Float32Array {
   const out = new Float32Array(length)
   const marks = pitchMarks(x, rate, sourceF0)
@@ -550,6 +624,7 @@ function resynthesise(
     }
   }
 
+  const wobble = () => (Math.random() * 2 - 1) * roughness
   const noiseHalf = Math.round(rate * 0.006)
   let m = 0
   for (let at = 0; at < length; ) {
@@ -561,9 +636,13 @@ function resynthesise(
       const [a, b] = [marks[m], marks[m + 1]]
       const adjacent = b && b.at - a.at < a.period * 1.5
       const mix = adjacent ? clamp((position - a.at) / (b.at - a.at), 0, 1) : 0
-      addGrain(a, at, 1 - mix)
-      if (mix) addGrain(b, at, mix)
-      at += rate / f0[k]
+      const period = rate / f0[k]
+      // Packing cycles closer together makes them louder; undo that so the
+      // consonants keep their place in the mix.
+      const weight = Math.sqrt(period / a.period) * (1 + wobble() * 0.08)
+      addGrain(a, at, (1 - mix) * weight)
+      if (mix) addGrain(b, at, mix * weight)
+      at += period * (1 + wobble() * 0.006)
     } else {
       // Unvoiced: overlap short grains, jittered so repeats don't ring.
       const from = position + (Math.random() - 0.5) * noiseHalf
@@ -576,6 +655,50 @@ function resynthesise(
     }
   }
   return out
+}
+
+/* ---------- finishing ---------- */
+
+/** Fade the end out: the reference stops mid-shout, which otherwise sounds cut off. */
+function release(x: Float32Array, rate: number): Float32Array {
+  const n = Math.min(x.length, Math.round(rate * 0.08))
+  return x.map((v, i) => {
+    const left = (x.length - i) / n
+    return left < 1 ? v * (0.5 - 0.5 * Math.cos(Math.PI * left)) : v
+  })
+}
+
+/** Add a short room echo, `amount` being its level relative to the voice. */
+function addRoom(x: Float32Array, rate: number, amount: number): Float32Array {
+  const tail = Math.round(rate * 0.35)
+  const delay = Math.round(rate * 0.012)
+  let size = 1
+  while (size < x.length + tail) size *= 2
+  const roomRe = new Float64Array(size)
+  const roomIm = new Float64Array(size)
+  let soft = 0
+  let energy = 0
+  for (let i = delay; i < tail; i++) {
+    // Softened noise dying away by 60 dB: walls absorb the highs first.
+    soft += 0.35 * (Math.random() * 2 - 1 - soft)
+    roomRe[i] = soft * 10 ** ((-3 * (i - delay)) / (tail - delay))
+    energy += roomRe[i] ** 2
+  }
+  const re = new Float64Array(size)
+  const im = new Float64Array(size)
+  re.set(x)
+  fft(re, im)
+  fft(roomRe, roomIm)
+  const gain = amount / Math.sqrt(energy)
+  for (let i = 0; i < size; i++) {
+    const [a, b] = [re[i], im[i]]
+    const c = 1 + roomRe[i] * gain
+    const d = roomIm[i] * gain
+    re[i] = a * c - b * d
+    im[i] = a * d + b * c
+  }
+  fft(re, im, true)
+  return Float32Array.from(re.subarray(0, x.length + tail))
 }
 
 /* ---------- public API ---------- */
@@ -606,19 +729,22 @@ export function convert(
 ): ConvertResult {
   const speech = trimSilence(samples, rate)
   const source = trackVoice(speech, rate)
+  source.f0 = fixOctaveSlips(source.f0)
   const sourcePitch = medianPitch(source.f0)
 
   let x: Float32Array
   if (target.track) {
-    // Delivery (timing, pitch, loudness) carries the shout, while tone carries
-    // whose voice it is, so delivery moves further than tone.
+    // Delivery (timing, intonation, loudness) carries the shout, while tone and
+    // overall pitch carry whose voice it is, so delivery moves further. Big
+    // pitch shifts are also what sounds most artificial.
     const delivery = Math.sqrt(strength)
     const timeline = blendTimeline(align(source, target.track, rate), delivery)
-    const f0 = blendPitch(source.f0, target.track.f0, timeline, delivery)
-    x = resynthesise(speech, rate, source.f0, f0, timeline.sourceAt, f0.length * HOP)
+    const f0 = blendPitch(source.f0, target.track.f0, timeline, strength, delivery)
+    x = resynthesise(speech, rate, source.f0, f0, timeline.sourceAt, f0.length * HOP, strength)
     const gain = target.rms / Math.max(1e-6, rmsOf(x))
     x = x.map((v) => v * gain)
-    x = matchEnvelopes(x, rate, target.track, f0, timeline.targetAt, strength, delivery)
+    x = matchEnvelopes(x, rate, target.track, f0, timeline.targetAt, strength, delivery, 0.7 * delivery)
+    if (strength) x = addRoom(release(x, rate), rate, 0.25 * delivery)
   } else {
     const length = Math.round(target.duration * rate)
     const frames = Math.floor(length / HOP) + 1

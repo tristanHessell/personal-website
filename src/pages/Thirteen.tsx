@@ -233,9 +233,13 @@ export function Thirteen() {
       <ol>
         <li>Silence is trimmed from both ends of your take.</li>
         <li>Your take is lined up with the reference sound by sound: "th", "ir", "t", "ee", "n".</li>
-        <li>Your timing and pitch curve are moved towards the reference's.</li>
+        <li>Your timing and the rise and fall of your pitch are moved towards the reference's.</li>
         <li>Every few milliseconds, a filter moves your tone and volume part of the way too.</li>
-        <li>The blend slider sets how far. Tone moves least, because it's what makes it your voice.</li>
+        <li>A little breath, roughness and room echo are added, so it sounds less like a robot.</li>
+        <li>
+          The blend slider sets how far. Tone and overall pitch move least, because they're what
+          make it your voice.
+        </li>
       </ol>
       <p>Everything happens in your browser; nothing is uploaded.</p>
     </article>
