@@ -7,25 +7,37 @@ import { NotFound } from './pages/NotFound'
 import { Projects } from './pages/Projects'
 import { Puzzles } from './pages/Puzzles'
 import { Thirteen } from './pages/Thirteen'
+import { ThoughtArea } from './pages/ThoughtArea'
+import { Thoughts } from './pages/Thoughts'
 import { Router, useRouter } from './router'
-import { isPath, type Path } from './routes'
+import { isPagePath, type PagePath } from './routes'
+import { areaPath, AREAS } from './thoughts'
 
-const PAGES: Record<Path, () => React.JSX.Element> = {
+const PAGES: Record<PagePath, () => React.JSX.Element> = {
   '/': Home,
   '/about': About,
   '/art': Art,
   '/projects': Projects,
   '/projects/13': Thirteen,
+  '/thoughts': Thoughts,
   '/puzzles': Puzzles,
   '/puzzles/magnet-tiles': MagnetTiles,
 }
 
+function Page({ path }: { path: string }) {
+  if (isPagePath(path)) {
+    const Component = PAGES[path]
+    return <Component />
+  }
+  const area = AREAS.find((a) => areaPath(a) === path)
+  return area ? <ThoughtArea area={area} /> : <NotFound />
+}
+
 function Routes() {
   const { path } = useRouter()
-  const Page = isPath(path) ? PAGES[path] : NotFound
   return (
     <Layout>
-      <Page />
+      <Page path={path} />
     </Layout>
   )
 }

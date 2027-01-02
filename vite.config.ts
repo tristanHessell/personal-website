@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { build, defineConfig, type Plugin } from 'vite'
+import { thoughts } from './plugins/thoughts.ts'
 
 const base = '/'
 const dist = resolve(import.meta.dirname, 'dist')
@@ -20,7 +21,7 @@ function prerender(): Plugin {
         root: import.meta.dirname,
         base,
         logLevel: 'warn',
-        plugins: [react()],
+        plugins: [react(), thoughts()],
         build: { ssr: 'src/prerender.tsx', outDir, emptyOutDir: true, copyPublicDir: false },
       })
       const { prerender } = (await import(pathToFileURL(resolve(outDir, 'prerender.js')).href)) as {
@@ -59,5 +60,5 @@ export default defineConfig(({ isPreview }) => ({
   base,
   // Without this, preview would answer every missing page with the home page.
   appType: isPreview ? 'mpa' : 'spa',
-  plugins: [react(), prerender(), preview404()],
+  plugins: [react(), thoughts(), prerender(), preview404()],
 }))
