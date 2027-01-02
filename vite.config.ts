@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { build, defineConfig, type Plugin } from 'vite'
-import { thoughts } from './build/thoughts.ts'
+import { thoughts } from './plugins/thoughts.ts'
 
 const base = '/'
 const dist = resolve(import.meta.dirname, 'dist')

@@ -6,7 +6,7 @@ export type Area = {
   description: string
 }
 
-/** One dated thought, read from an area's file by build/thoughts.ts. */
+/** One dated thought, read from an area's file by plugins/thoughts.ts. */
 export type Thought = {
   /** The day it was written, as "YYYY-MM-DD". */
   date: string

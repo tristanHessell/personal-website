@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { parseThoughts } from '../build/thoughts.ts'
+import { parseThoughts } from '../plugins/thoughts.ts'
 import { AREAS } from '../src/thoughts.ts'
 
 test('the thoughts page links to every area', async ({ page }) => {
