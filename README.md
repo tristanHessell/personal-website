@@ -56,6 +56,7 @@ These run in CI on every pull request, against the production build:
 
 - `tests/a11y.spec.ts` checks every page in `src/routes.ts` with [axe](https://github.com/dequelabs/axe-core) (WCAG 2.2 A to AAA) in both themes, and at 320px wide.
 - `tests/keyboard.spec.ts` checks what axe can't: keyboard focus, announcements and ways to operate the controls.
+- `tests/menu.spec.ts` checks the menu that replaces the main links on phones.
 - `tests/face.spec.ts` checks that the icon's eyes follow the pointer, and stay still when they should.
 - `tests/thoughts.spec.ts` checks that every area is listed, and how the files of thoughts are read.
 - `tests/seo.spec.ts` checks that every page is served with its own content and metadata without JavaScript, and is in the sitemap. It also covers `robots.txt` and the redirects from the old addresses.
