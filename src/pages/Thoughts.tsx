@@ -6,8 +6,7 @@ export function Thoughts() {
     <article className="prose" aria-labelledby="thoughts-title">
       <h1 id="thoughts-title">Thoughts</h1>
       <p className="lede">
-        What I think at the moment, and what I used to think. When I change my
-        mind, the old thought stays, struck through, with the reason.
+        What I think at the moment, and what I used to think.
       </p>
       <ul className="project-list">
         {AREAS.map((a) => (
