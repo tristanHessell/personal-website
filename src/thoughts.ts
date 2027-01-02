@@ -21,17 +21,17 @@ export const AREAS: Area[] = [
   {
     slug: 'software-programming',
     title: 'Software programming',
-    description: 'Dated thoughts on writing and looking after code, including the ones that no longer hold.',
+    description: 'Thoughts on writing and looking after code.',
   },
   {
     slug: 'agent-driven-development',
     title: 'Agent-driven development',
-    description: 'Dated thoughts on building software with AI agents, including the ones that no longer hold.',
+    description: 'Thoughts on building software with AI agents.',
   },
   {
     slug: 'team-management',
     title: 'Team management',
-    description: 'Dated thoughts on leading and managing teams, including the ones that no longer hold.',
+    description: 'Thoughts on leading and managing teams.',
   },
 ]
 
