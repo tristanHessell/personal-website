@@ -7,11 +7,11 @@ import { NotFound } from './pages/NotFound'
 import { Projects } from './pages/Projects'
 import { Puzzles } from './pages/Puzzles'
 import { Thirteen } from './pages/Thirteen'
-import { ThoughtPage } from './pages/ThoughtPage'
+import { ThoughtArea } from './pages/ThoughtArea'
 import { Thoughts } from './pages/Thoughts'
 import { Router, useRouter } from './router'
 import { isPagePath, type PagePath } from './routes'
-import { thoughtPath, THOUGHTS } from './thoughts'
+import { areaPath, AREAS } from './thoughts'
 
 const PAGES: Record<PagePath, () => React.JSX.Element> = {
   '/': Home,
@@ -29,8 +29,8 @@ function Page({ path }: { path: string }) {
     const Component = PAGES[path]
     return <Component />
   }
-  const thought = THOUGHTS.find((t) => thoughtPath(t) === path)
-  return thought ? <ThoughtPage thought={thought} /> : <NotFound />
+  const area = AREAS.find((a) => areaPath(a) === path)
+  return area ? <ThoughtArea area={area} /> : <NotFound />
 }
 
 function Routes() {

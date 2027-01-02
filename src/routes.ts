@@ -1,6 +1,6 @@
-import { thoughtPath, THOUGHTS } from './thoughts.ts'
+import { areaPath, AREAS } from './thoughts.ts'
 
-/** Every page except the individual thoughts, which are listed in thoughts.ts. */
+/** Every page except the areas of thoughts, which are listed in thoughts.ts. */
 const PAGES = {
   '/': {
     title: 'Home',
@@ -30,7 +30,7 @@ const PAGES = {
   '/thoughts': {
     title: 'Thoughts',
     description:
-      'What Tristan Hessell thinks about programming, agent-driven development, managing teams and other parts of building software.',
+      'What Tristan Hessell thinks about programming, agent-driven development and managing teams, and what has changed over time.',
   },
   '/puzzles': {
     title: 'Puzzles',
@@ -44,7 +44,7 @@ const PAGES = {
 } as const
 
 export type PagePath = keyof typeof PAGES
-export type Path = PagePath | ReturnType<typeof thoughtPath>
+export type Path = PagePath | ReturnType<typeof areaPath>
 
 /**
  * Every page's path, title and description. The build writes an HTML file and a
@@ -53,7 +53,7 @@ export type Path = PagePath | ReturnType<typeof thoughtPath>
  */
 export const ROUTES: Record<Path, { title: string; description: string }> = {
   ...PAGES,
-  ...Object.fromEntries(THOUGHTS.map((t) => [thoughtPath(t), t])),
+  ...Object.fromEntries(AREAS.map((a) => [areaPath(a), a])),
 }
 
 export const isPagePath = (path: string): path is PagePath => Object.hasOwn(PAGES, path)

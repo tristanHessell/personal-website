@@ -550,8 +550,21 @@ audio {
 
 /* Thoughts */
 .thought-meta {
+  margin-bottom: 0;
   color: var(--muted);
   font-size: 1rem;
+}
+details summary {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding-block: 0.5rem;
+  color: var(--accent);
+  font-weight: 500;
+  cursor: pointer;
+}
+details summary:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
 }
 .prose code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

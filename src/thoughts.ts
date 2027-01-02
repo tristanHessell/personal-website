@@ -1,15 +1,38 @@
-export type Thought = {
+export type Area = {
   /** The end of its address, and the name of its file: src/thoughts/<slug>.md */
   slug: string
   title: string
-  /** Shown in the list of thoughts, search results and link previews. */
+  /** Shown in the list of areas, search results and link previews. */
   description: string
-  topic: 'Programming' | 'Agent-driven development' | 'Team management'
-  /** The day it was published, as "YYYY-MM-DD". */
-  date: string
 }
 
-/** In any order: the page sorts them. How to add one is in the README. */
-export const THOUGHTS: Thought[] = []
+/** One dated thought, read from an area's file by build/thoughts.ts. */
+export type Thought = {
+  /** The day it was written, as "YYYY-MM-DD". */
+  date: string
+  titleHtml: string
+  /** Struck through: kept, but no longer what I think. */
+  outdated: boolean
+  html: string
+}
 
-export const thoughtPath = (t: Thought) => `/thoughts/${t.slug}` as const
+/** In the order they are listed. How to add a thought is in the README. */
+export const AREAS: Area[] = [
+  {
+    slug: 'software-programming',
+    title: 'Software programming',
+    description: 'Dated thoughts on writing and looking after code, including the ones that no longer hold.',
+  },
+  {
+    slug: 'agent-driven-development',
+    title: 'Agent-driven development',
+    description: 'Dated thoughts on building software with AI agents, including the ones that no longer hold.',
+  },
+  {
+    slug: 'team-management',
+    title: 'Team management',
+    description: 'Dated thoughts on leading and managing teams, including the ones that no longer hold.',
+  },
+]
+
+export const areaPath = (a: Area) => `/thoughts/${a.slug}` as const

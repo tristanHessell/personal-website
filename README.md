@@ -13,22 +13,25 @@ npm run dev
 
 ## Thoughts
 
-To publish a thought:
+Each area, such as team management, is a page with one file: `src/thoughts/<slug>.md`. To add a thought, put it at the top of the file, with the date, a one-line summary as the title, and a description that visitors can expand:
 
-1. Write it in Markdown in `src/thoughts/<slug>.md`. Leave out the title, and use `##` for headings.
-2. Add it to `THOUGHTS` in `src/thoughts.ts`, with the same slug:
+```md
+## 2027-01-31: The thought in one line
 
-   ```ts
-   {
-     slug: 'small-pull-requests',
-     title: 'Small pull requests',
-     description: 'One sentence for the list, search results and link previews.',
-     topic: 'Programming',
-     date: '2027-01-31',
-   },
-   ```
+Why I think it, in Markdown. Use ### for any headings.
+```
 
-It gets its own page at `/thoughts/<slug>`, and the build fails if the file is missing. New topics go in the `Thought` type in the same file.
+When you change your mind, keep the old thought. Strike it through, say why in its description, and add the new one above it:
+
+```md
+## ~~2027-01-31: The thought in one line~~
+
+What I thought, and why I changed my mind.
+```
+
+Thoughts appear in the order they are in the file. The build fails if one has no date or description.
+
+To add an area, add it to `AREAS` in `src/thoughts.ts` and create its file, which can be empty.
 
 ## Colours
 
@@ -54,7 +57,7 @@ These run in CI on every pull request, against the production build:
 - `tests/a11y.spec.ts` checks every page in `src/routes.ts` with [axe](https://github.com/dequelabs/axe-core) (WCAG 2.2 A to AAA) in both themes, and at 320px wide.
 - `tests/keyboard.spec.ts` checks what axe can't: keyboard focus, announcements and ways to operate the controls.
 - `tests/face.spec.ts` checks that the icon's eyes follow the pointer, and stay still when they should.
-- `tests/thoughts.spec.ts` checks that the list of thoughts is complete and newest first.
+- `tests/thoughts.spec.ts` checks that every area is listed, and how the files of thoughts are read.
 - `tests/seo.spec.ts` checks that every page is served with its own content and metadata without JavaScript, and is in the sitemap. It also covers `robots.txt` and the redirects from the old addresses.
 
 `npm run lint` also applies the `jsx-a11y` rules. None of this replaces trying new features with a keyboard and a screen reader.
